@@ -94,6 +94,8 @@ export interface Recipe {
   cookMin: number;
   servings: number;
   youtubeId: string | null;
+  /** A TikTok video of this recipe (026). Missing on copies saved before it. */
+  tiktokUrl?: string | null;
   /** Web address of the full picture, and of the list thumbnail (falls back to the full one). */
   image: string | null;
   thumb: string | null;
@@ -415,6 +417,7 @@ export interface RecipeRow {
   cook_min: number;
   servings: number;
   youtube_id: string | null;
+  tiktok_url?: string | null;
   image_path: string | null;
   steps: unknown;
   tips_en: string | null;
@@ -489,6 +492,7 @@ export function buildBook(recipes: RecipeRow[], ingredients: IngredientRow[], im
         cookMin: r.cook_min,
         servings: r.servings,
         youtubeId: r.youtube_id,
+        tiktokUrl: r.tiktok_url && /^https:\/\/(www\.|vm\.|vt\.)?tiktok\.com\//.test(r.tiktok_url) ? r.tiktok_url : null,
         image: r.image_path ? imageUrl(r.image_path) : null,
         // The list uses the -thumb file; if it's missing, the screen falls back to the full picture.
         thumb: thumbPath ? imageUrl(thumbPath) : null,
@@ -518,6 +522,15 @@ export function buildBook(recipes: RecipeRow[], ingredients: IngredientRow[], im
 // ---------------------------------------------------------------------------------------------------------
 // Loading and saving
 
+/** The video links under a recipe: its own when it has one, otherwise a search for the dish. */
+export function videoLinks(r: Pick<Recipe, 'titleEn' | 'titleTl' | 'youtubeId' | 'tiktokUrl'>) {
+  const q = encodeURIComponent(`${r.titleTl ?? r.titleEn} recipe`);
+  return {
+    youtube: { own: !!r.youtubeId, url: r.youtubeId ? `https://www.youtube.com/watch?v=${r.youtubeId}` : `https://www.youtube.com/results?search_query=${q}` },
+    tiktok: { own: !!r.tiktokUrl, url: r.tiktokUrl || `https://www.tiktok.com/search?q=${q}` },
+  };
+}
+
 /** Recipes are on wherever there's a database. Migration 021 and the first recipes went on prod Nov 20, 2026. */
 export const RECIPES_ON = dbConfig != null;
 export const RECIPE_IMAGE_BUCKET = 'recipe-images';
@@ -540,17 +553,12 @@ export async function loadRecipeBook(): Promise<{ state: BookState; book: Recipe
   try {
     const client = await getSupabase();
     if (!client) return { state: 'off', book: null };
+    const columns = 'id, slug, title_en, title_tl, summary_en, category, meal_types, diets, prep_min, cook_min, servings, youtube_id, image_path, steps, tips_en, nutrition, nutrition_source, sponsor, published_at, recipe_ingredients(position, grp, display_text, qty, unit, ingredient_id, optional)';
+    const readRecipes = (cols: string) =>
+      client.from('recipes').select(cols).eq('status', 'published').order('published_at', { ascending: false }).limit(500).retry(false).abortSignal(ctrl.signal);
     const [recipes, ingredients] = await Promise.all([
-      client
-        .from('recipes')
-        .select(
-          'id, slug, title_en, title_tl, summary_en, category, meal_types, diets, prep_min, cook_min, servings, youtube_id, image_path, steps, tips_en, nutrition, nutrition_source, sponsor, published_at, recipe_ingredients(position, grp, display_text, qty, unit, ingredient_id, optional)',
-        )
-        .eq('status', 'published')
-        .order('published_at', { ascending: false })
-        .limit(500)
-        .retry(false)
-        .abortSignal(ctrl.signal),
+      // A database without 026 (the live one, until it's added) has no tiktok_url: ask again without it.
+      readRecipes(`tiktok_url, ${columns}`).then((r) => (r.error?.message.includes('tiktok_url') ? readRecipes(columns) : r)),
       client
         .from('ingredients')
         .select('id, name_en, name_tl, pricing_basis, unit_kind, is_pantry_staple, grams_per_cup, aliases, ingredient_products(is_default, is_sponsored, products(barcode, name))')

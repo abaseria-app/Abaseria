@@ -13,6 +13,7 @@ import {
   type Recipe,
   type RecipeLine,
 } from './recipes';
+import { videoLinks } from './recipes';
 import type { CatalogItem, PricePoint } from './search';
 
 const TODAY = '2026-11-18';
@@ -269,5 +270,17 @@ describe('book and saved copies', () => {
     expect(merged.recipes.map((x) => x.slug)).toEqual([r.slug]);
     expect(merged.ingredients[1].nameEn).toBe('Soy sauce');
     expect(toggleSaved(saved, r, INGS).slugs).toEqual([]);
+  });
+});
+
+describe('video links', () => {
+  it('uses the recipe’s own videos, otherwise searches for the dish', () => {
+    const base = { titleEn: 'Chicken Adobo', titleTl: 'Adobong Manok', youtubeId: null };
+    expect(videoLinks(base).youtube).toEqual({ own: false, url: 'https://www.youtube.com/results?search_query=Adobong%20Manok%20recipe' });
+    expect(videoLinks(base).tiktok.own).toBe(false);
+    expect(videoLinks({ ...base, youtubeId: 'abcdefghijk', tiktokUrl: 'https://www.tiktok.com/@a/video/1' })).toEqual({
+      youtube: { own: true, url: 'https://www.youtube.com/watch?v=abcdefghijk' },
+      tiktok: { own: true, url: 'https://www.tiktok.com/@a/video/1' },
+    });
   });
 });
