@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { PriceType } from './money';
 import type { CategoryId, LegacyCategoryId } from './categories';
+import type { BudgetAccount } from './budget';
 import type { BudgetBill, BudgetExpense, BudgetGoal, BudgetIncome, BudgetMonth, BudgetPhoto } from './budget';
 import type { ListItem, ShoppingList } from './lists';
 
@@ -196,6 +197,7 @@ class AbaseriaDB extends Dexie {
   listItems!: Table<ListItem, number>;
   tripReceipts!: Table<TripReceipt, number>;
   pantry!: Table<PantryItem, number>;
+  budgetAccounts!: Table<BudgetAccount, number>;
 
   constructor() {
     super(DB_NAME);
@@ -285,6 +287,25 @@ class AbaseriaDB extends Dexie {
       listItems: '++id, listId',
       tripReceipts: 'tripId, takenAt',
       pantry: '++id, &key',
+    });
+    // v8 (Dec 4, 2026): household plan accounts (cash, bank, e-wallet, card). New table only.
+    this.version(8).stores({
+      trips: '++id, testerId, startedAt, endedAt, branchUuid',
+      items: '++id, tripId, label, createdAt, barcode',
+      events: '++id, tripId, type, createdAt',
+      settings: 'key',
+      branches: '++id, &uuid, chain',
+      budgetExpenses: '++id, date, billId',
+      budgetIncome: '++id, date',
+      budgetBills: '++id',
+      budgetGoals: '++id',
+      budgetMonths: 'month',
+      budgetPhotos: '++id',
+      shoppingLists: '++id, &uuid',
+      listItems: '++id, listId',
+      tripReceipts: 'tripId, takenAt',
+      pantry: '++id, &key',
+      budgetAccounts: '++id',
     });
   }
 }
