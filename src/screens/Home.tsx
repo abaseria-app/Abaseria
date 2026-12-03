@@ -7,7 +7,7 @@ import { PERIODS, rangeFor, summarize, type Period } from '../lib/periods';
 import { categoryBreakdown, type Breakdown, type SliceId } from '../lib/breakdown';
 import { CATEGORY_BY_ID } from '../lib/categories';
 import type { Item } from '../lib/db';
-import { BottomNav } from '../components/BottomNav';
+import { BottomNav, type MoreActions } from '../components/BottomNav';
 
 interface Props {
   activeTripId: number | null;
@@ -17,13 +17,12 @@ interface Props {
   onSettings: () => void;
   onSearch: () => void;
   onExplore: () => void;
-  onCommunity: () => void;
-  onProfile: () => void;
+  more: MoreActions;
 }
 
 const dateFmt = new Intl.DateTimeFormat('en-PH', { weekday: 'short', month: 'short', day: 'numeric' });
 
-export function Home({ activeTripId, toast, onStart, onContinue, onSettings, onSearch, onExplore, onCommunity, onProfile }: Props) {
+export function Home({ activeTripId, toast, onStart, onContinue, onSettings, onSearch, onExplore, more }: Props) {
   const [period, setPeriod] = useState<Period>('week');
   const trips = useLiveQuery(() => db.trips.toArray(), []) ?? [];
   const items = useLiveQuery(() => db.items.toArray(), []) ?? [];
@@ -182,7 +181,7 @@ export function Home({ activeTripId, toast, onStart, onContinue, onSettings, onS
           {active ? S.home.continueTrip : S.home.startShopping}
         </button>
       </div>
-      <BottomNav current="cart" onExplore={onExplore} onCart={() => window.scrollTo({ top: 0 })} onScan={active ? onContinue : onStart} onCommunity={onCommunity} onProfile={onProfile} />
+      <BottomNav current="cart" onExplore={onExplore} onCart={() => window.scrollTo({ top: 0 })} {...more} />
     </main>
   );
 }
