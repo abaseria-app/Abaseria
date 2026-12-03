@@ -10,7 +10,7 @@ import type { Branch, Item, Trip } from './db';
 import { db, storeName } from './db';
 import { categoryOf, toCategory, type CategoryId } from './categories';
 import { dbConfig, getSupabase } from './supabase';
-import { IMAGE_BUCKET, SHARING_ON, isPlaceholderName, localDay } from './sync';
+import { CATALOG_ON, IMAGE_BUCKET, isPlaceholderName, localDay } from './sync';
 import { comparable, type CatalogItem, type PricePoint } from './search';
 
 /** Shared lookups give up after this long and the screen keeps showing this phone's items. */
@@ -207,7 +207,7 @@ export type SharedState = 'off' | 'offline' | 'ok' | 'error';
  * `state` says why the list is empty when it is.
  */
 export async function loadSharedCatalog(): Promise<{ state: SharedState; items: CatalogItem[]; error?: string }> {
-  if (!SHARING_ON || !dbConfig) return { state: 'off', items: [] };
+  if (!CATALOG_ON || !dbConfig) return { state: 'off', items: [] };
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { state: 'offline', items: [] };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), CATALOG_TIMEOUT_MS);
@@ -280,7 +280,7 @@ export async function loadStorePrices(barcode: string, timeoutMs = 2500): Promis
   ]);
   const phone = buildPhoneCatalog(items, trips, branches);
   let shared: CatalogItem[] = [];
-  if (SHARING_ON && dbConfig && !(typeof navigator !== 'undefined' && navigator.onLine === false)) {
+  if (CATALOG_ON && dbConfig && !(typeof navigator !== 'undefined' && navigator.onLine === false)) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {

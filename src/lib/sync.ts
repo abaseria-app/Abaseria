@@ -17,6 +17,9 @@ import { categoryOf, sharedCategory, toCategory, type CategoryId } from './categ
 
 export const SHARING_ON = dbConfig?.target === 'dev';
 
+/** Reading the shared product list, photos, prices and SRPs: dev and live (Dec 4). Nothing is uploaded by this. */
+export const CATALOG_ON = dbConfig != null;
+
 /** The shared database refuses sightings older than this (see supabase/schema.sql). */
 export const MAX_AGE_DAYS = 14;
 /** How long a scan waits for other shoppers' price before carrying on without it. */
@@ -257,7 +260,7 @@ export interface SharedProduct {
  * the phone is offline, or the answer takes longer than 2 seconds.
  */
 export async function sharedProduct(barcode: string): Promise<SharedProduct | null> {
-  if (!SHARING_ON || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null;
+  if (!CATALOG_ON || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), LOOKUP_TIMEOUT_MS);
   try {
@@ -285,7 +288,7 @@ export async function sharedProduct(barcode: string): Promise<SharedProduct | nu
  * Null when the file is missing, sharing is off, the phone is offline, or it takes longer than 3 seconds.
  */
 export async function productImage(path: string): Promise<string | null> {
-  if (!SHARING_ON || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null;
+  if (!CATALOG_ON || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), IMAGE_TIMEOUT_MS);
   try {
@@ -330,7 +333,7 @@ export function startSharing(): void {
  * Null when there isn't one, sharing is off, the phone is offline, or the answer takes longer than 2 seconds.
  */
 export async function sharedPrice(barcode: string, branchUuid: string | null | undefined): Promise<Recall | null> {
-  if (!SHARING_ON || !branchUuid || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null;
+  if (!CATALOG_ON || !branchUuid || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null;
   const branch = await db.branches.where('uuid').equals(branchUuid).first();
   if (!branch) return null;
   const ctrl = new AbortController();
