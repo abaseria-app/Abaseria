@@ -167,6 +167,7 @@ export default function App() {
   const moreActions = {
     onRecipes: () => openExplore('recipes'),
     onBudget: () => openExplore('budget'),
+    onPantry: () => openSoon('pantry'),
     onProfile: () => setRoute('profile'),
     onCommunity: () => openSoon('community'),
     onFeedback: () => {
@@ -246,7 +247,7 @@ export default function App() {
             }}
             onCart={openCart}
             onTrip={() => setRoute('shop')}
-            more={{ onProfile: moreActions.onProfile, onCommunity: moreActions.onCommunity, onFeedback: moreActions.onFeedback }}
+            more={{ onPantry: moreActions.onPantry, onProfile: moreActions.onProfile, onCommunity: moreActions.onCommunity, onFeedback: moreActions.onFeedback }}
           />
         );
       case 'soon':
