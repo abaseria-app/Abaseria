@@ -42,6 +42,9 @@ interface Props {
     onPick: (item: CatalogItem) => void;
     /** Type a new item; gets whatever is in the box so far. */
     onType: (text: string) => void;
+    /** Another screen picking (the Pantry): its own title, and an Add button on every row. */
+    title?: string;
+    addLabel?: string;
   };
 }
 
@@ -135,7 +138,7 @@ export function Search({ onBack, pick, initialCategory, onOpenList }: Props) {
     <main className={`screen search ${added ? 'has-toast' : ''}`}>
       <header className="topbar">
         <button className="link" onClick={onBack}>{pick ? S.search.cancel : S.search.back}</button>
-        <h1>{pick ? S.search.pickTitle : S.search.title}</h1>
+        <h1>{pick ? (pick.title ?? S.search.pickTitle) : S.search.title}</h1>
         <span className="spacer" />
       </header>
 
@@ -278,6 +281,8 @@ export function Search({ onBack, pick, initialCategory, onOpenList }: Props) {
                 onToggle={() => (pick ? pick.onPick(h.item) : setOpen(open === h.item.key ? null : h.item.key))}
                 listQty={onList ? (onList.get(lineKey(catalogLine(h.item))) ?? 0) : null}
                 onAddToList={() => void addToList(h.item)}
+                addLabel={pick?.addLabel}
+                onAdd={() => pick?.onPick(h.item)}
               />
             ))}
           </ul>
@@ -354,9 +359,11 @@ interface RowProps {
   /** Packs of this item on the Current list, not ticked. Null hides the add button (picking for a trip). */
   listQty: number | null;
   onAddToList: () => void;
+  addLabel?: string;
+  onAdd: () => void;
 }
 
-function ResultRow({ hit, hereKey, open, onToggle, today, listQty, onAddToList }: RowProps) {
+function ResultRow({ hit, hereKey, open, onToggle, today, listQty, onAddToList, addLabel, onAdd }: RowProps) {
   const { item, prices } = hit;
   // Adding to a trip: this store's price is the one that matters; the cheapest elsewhere is only a hint.
   const here = hereKey ? (prices.find((p) => p.storeKey === hereKey) ?? null) : null;
@@ -407,6 +414,12 @@ function ResultRow({ hit, hereKey, open, onToggle, today, listQty, onAddToList }
             </span>
           )}
         </button>
+        {addLabel && (
+          <button className="list-add-btn" aria-label={`${addLabel}: ${item.name}`} onClick={onAdd}>
+            <span aria-hidden="true">＋</span>
+            <small aria-hidden="true">{addLabel}</small>
+          </button>
+        )}
         {listQty != null && (
           <button
             className={`list-add-btn ${listQty ? 'on' : ''}`}

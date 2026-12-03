@@ -7,7 +7,7 @@ import { addToCurrent, currentList, lineKey, openQuantities } from '../lib/lists
 import { loadSharedCatalog } from '../lib/catalog';
 import { shrinkImage } from '../lib/thumb';
 import { formatPeso } from '../lib/money';
-import { SHELVES, addByHand, canType, levelOf, removeFromPantry, setCategory, setCount, shelfOf, syncPantry, type ShelfId } from '../lib/pantry';
+import { MAX_COUNT, SHELVES, addByHand, canType, levelOf, pantryKey, removeFromPantry, setCategory, setCount, shelfOf, syncPantry, type ShelfId } from '../lib/pantry';
 import type { CatalogItem } from '../lib/search';
 import { BottomNav, type MoreActions } from '../components/BottomNav';
 import { Search } from './Search';
@@ -38,7 +38,10 @@ export function Pantry({ onExplore, onCart, more }: Props) {
   const [shelf, setShelf] = useState<ShelfId | null>(null);
   const [filter, setFilter] = useState<string | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
-  const [adding, setAdding] = useState<null | 'search' | { name: string }>(null);
+  const [adding, setAdding] = useState(false);
+  // The item being added, before it's saved.
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [notice, setNotice] = useState('');
   const [photos, setPhotos] = useState<Map<string, string>>(new Map());
 
   useEffect(() => {
@@ -60,15 +63,37 @@ export function Pantry({ onExplore, onCart, more }: Props) {
 
   const imageOf = (i: PantryItem) => i.image ?? (i.barcode ? (photos.get(i.barcode) ?? null) : null);
 
-  async function pick(c: CatalogItem) {
-    setAdding(null);
+  function pick(c: CatalogItem) {
     const name = c.size && !c.name.includes(c.size) ? `${c.name} ${c.size}` : c.name;
-    const id = await addByHand({ barcode: c.barcode, name: name || c.key, category: c.category, image: await keepImage(c.image) });
-    setOpenId(id);
+    setDraft({ barcode: c.barcode, name: name || c.key, category: c.category, image: c.image, typed: false });
   }
 
-  if (adding === 'search') {
-    return <Search onBack={() => setAdding(null)} pick={{ storeKey: null, onPick: (c) => void pick(c), onType: (text) => setAdding({ name: text.trim() }) }} />;
+  async function save(d: Draft & { category: CategoryId }, count: number) {
+    await addByHand({ barcode: d.barcode, name: d.name, category: d.category, image: await keepImage(d.image) }, count);
+    setDraft(null);
+    setAdding(false);
+    setView('shelves');
+    setShelf(shelfOf(d.category));
+    setFilter(null);
+    setNotice(T.added(count, d.name));
+  }
+
+  if (adding) {
+    return (
+      <>
+        <Search
+          onBack={() => setAdding(false)}
+          pick={{
+            storeKey: null,
+            title: T.addTitle,
+            addLabel: T.addShort,
+            onPick: pick,
+            onType: (text) => setDraft({ barcode: null, name: text.trim(), category: null, image: null, typed: true }),
+          }}
+        />
+        {draft && <AddSheet draft={draft} items={items ?? []} onClose={() => setDraft(null)} onSave={save} />}
+      </>
+    );
   }
 
   const all = items ?? [];
@@ -105,7 +130,7 @@ export function Pantry({ onExplore, onCart, more }: Props) {
     <main className="screen explore with-nav pantry">
       <header className="soon-header">
         <h1>{T.title}</h1>
-        <button className="btn secondary" onClick={() => setAdding('search')}>
+        <button className="btn secondary" onClick={() => { setNotice(''); setAdding(true); }}>
           {T.add}
         </button>
       </header>
@@ -114,6 +139,8 @@ export function Pantry({ onExplore, onCart, more }: Props) {
           <button className={view === 'shelves' ? 'on' : ''} onClick={() => { setView('shelves'); setShelf(null); }}>{T.shelves}</button>
           <button className={view === 'list' ? 'on' : ''} onClick={() => { setView('list'); setShelf(null); }}>{T.list}</button>
         </div>
+
+        {notice && <p className="pantry-notice" role="status">{notice}</p>}
 
         {items && !all.length && <p className="hint">{T.empty}</p>}
 
@@ -170,13 +197,12 @@ export function Pantry({ onExplore, onCart, more }: Props) {
       </div>
 
       {open && <ItemSheet key={open.id} item={open} src={imageOf(open)} onClose={() => setOpenId(null)} />}
-      {adding && <TypeSheet name={adding.name} onClose={() => setAdding(null)} onAdded={(id) => { setAdding(null); setOpenId(id); }} />}
       <BottomNav current="more" onExplore={onExplore} onCart={onCart} {...more} />
     </main>
   );
 }
 
-function Photo({ item, src }: { item: PantryItem; src: string | null }) {
+function Photo({ item, src }: { item: Pick<PantryItem, 'name' | 'category' | 'count'>; src: string | null }) {
   const [broken, setBroken] = useState<string | null>(null);
   const cat = CATEGORY_BY_ID[categoryOf({ label: item.name, category: item.category })];
   return (
@@ -248,30 +274,50 @@ function CategorySelect({ value, onChange }: { value: CategoryId; onChange: (c: 
   );
 }
 
-function TypeSheet({ name: initial, onClose, onAdded }: { name: string; onClose: () => void; onAdded: (id: number) => void }) {
-  const [name, setName] = useState(initial);
-  const [chosen, setChosen] = useState<CategoryId | null>(null);
+type Draft = { barcode: string | null; name: string; category: CategoryId | null; image: string | null; typed: boolean };
+
+/** Adding to the Pantry: say how many, then Add. Nothing is saved before that. */
+function AddSheet({ draft, items, onClose, onSave }: { draft: Draft; items: PantryItem[]; onClose: () => void; onSave: (d: Draft & { category: CategoryId }, count: number) => Promise<void> }) {
+  const [name, setName] = useState(draft.name);
+  const [chosen, setChosen] = useState<CategoryId | null>(draft.category);
+  const [count, setCountDraft] = useState(1);
   const [busy, setBusy] = useState(false);
   const category = chosen ?? guessCategory(name);
+  const have = items.find((i) => i.key === pantryKey({ barcode: draft.barcode, name }));
   async function save() {
     if (!name.trim() || busy) return;
     setBusy(true);
-    onAdded(await addByHand({ barcode: null, name: name.trim(), category, image: null }));
+    await onSave({ ...draft, name: name.trim(), category }, count);
   }
   return (
     <div className="flow-overlay">
-      <section className="flow-sheet" role="dialog" aria-modal="true" aria-label={T.add}>
+      <section className="flow-sheet" role="dialog" aria-modal="true" aria-label={T.addTitle}>
         <div className="flow-top">
           <button className="link" onClick={onClose}>{T.close}</button>
         </div>
         <form className="flow-body" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-          <h2>{T.add}</h2>
-          <input className="flow-input" aria-label={T.name} placeholder={T.name} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-          <label className="field">
-            <span className="label">{T.category}</span>
-            <CategorySelect value={category} onChange={setChosen} />
-          </label>
-          <button className="flow-option on" disabled={!name.trim() || busy}>{T.save}</button>
+          {draft.typed ? (
+            <>
+              <h2>{T.addTitle}</h2>
+              <input className="flow-input" aria-label={T.name} placeholder={T.name} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} autoFocus={!draft.name} />
+              <label className="field">
+                <span className="label">{T.category}</span>
+                <CategorySelect value={category} onChange={setChosen} />
+              </label>
+            </>
+          ) : (
+            <>
+              <span className="sheet-photo"><Photo item={{ name, category, count: 1 }} src={draft.image} /></span>
+              <h2>{name}</h2>
+            </>
+          )}
+          <p className="flow-sub">{have ? T.youHave(have.count) : T.howMany}</p>
+          <div className="count-row">
+            <button type="button" aria-label={T.less} disabled={count <= 1} onClick={() => setCountDraft(count - 1)}>−</button>
+            <strong aria-live="polite">{count}</strong>
+            <button type="button" aria-label={T.more} disabled={count >= MAX_COUNT} onClick={() => setCountDraft(count + 1)}>+</button>
+          </div>
+          <button className="flow-option on" disabled={!name.trim() || busy}>{T.addTitle}</button>
         </form>
       </section>
     </div>

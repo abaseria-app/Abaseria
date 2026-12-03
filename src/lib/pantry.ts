@@ -82,9 +82,9 @@ export async function syncPantry(): Promise<void> {
   });
 }
 
-/** Adding by hand: one pack, or one more if it's already there. Returns its id. */
-export const addByHand = (p: { barcode: string | null; name: string; category: CategoryId; image: string | null }) =>
-  put({ ...p, count: 1, lastBoughtAt: null, store: null, priceCentavos: null });
+/** Adding by hand: this many packs, on top of any already there. Returns its id. */
+export const addByHand = (p: { barcode: string | null; name: string; category: CategoryId; image: string | null }, count = 1) =>
+  put({ ...p, count: Math.max(1, count), lastBoughtAt: null, store: null, priceCentavos: null });
 
 export const setCount = (id: number, count: number) => db.pantry.update(id, { count: Math.max(0, Math.min(MAX_COUNT, count)) });
 export const setCategory = (id: number, category: CategoryId) => db.pantry.update(id, { category });
