@@ -504,13 +504,28 @@ export const S = {
 
   nav: {
     label: 'Main',
-    explore: 'Explore',
+    home: 'Home',
+    more: 'More',
+    close: 'Close',
+    feedback: 'Send feedback',
     cart: 'Cart',
     scan: 'Scan',
     scanLabel: 'Scan an item',
     community: 'Community',
     profile: 'Profile',
     soon: 'Soon',
+  },
+
+  landing: {
+    totalNow: 'Total so far',
+    spentMonth: 'Spent this month',
+    left: (amt: string, budget: string) => `${amt} left of ${budget}`,
+    over: (amt: string) => `${amt} over budget`,
+    tripHint: 'Tap to continue your trip',
+    spentHint: 'Tap to see your trips',
+    scan: 'Scan item',
+    type: 'Type it',
+    back: '‹ Home',
   },
 
   explore: {

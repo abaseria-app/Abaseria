@@ -1,38 +1,88 @@
+import { useEffect, useState } from 'react';
 import { S } from '../strings';
-import { Icon, SoonBadge } from './Icon';
+import { Icon } from './Icon';
+import { RECIPES_ON } from '../lib/recipes';
 
-export type NavTab = 'explore' | 'cart' | 'community' | 'profile';
+export type NavTab = 'explore' | 'cart' | 'more';
 
-interface Props {
+export interface MoreActions {
+  onRecipes: () => void;
+  onBudget: () => void;
+  onProfile: () => void;
+  onCommunity: () => void;
+  onFeedback: () => void;
+}
+
+interface Props extends MoreActions {
   current: NavTab;
   onExplore: () => void;
   onCart: () => void;
-  onScan: () => void;
-  onCommunity: () => void;
-  onProfile: () => void;
 }
 
-/** The bar pinned to the bottom of Explore, Cart and the coming-soon screens. Scan is the big middle button. */
-export function BottomNav({ current, onExplore, onCart, onScan, onCommunity, onProfile }: Props) {
-  const tab = (id: NavTab, label: string, icon: 'search' | 'cart' | 'community' | 'profile', go: () => void, soon = false) => (
-    <button className={`nav-item ${current === id ? 'on' : ''}`} aria-current={current === id ? 'page' : undefined} aria-label={soon ? S.explore.soonAria(label) : undefined} onClick={go}>
-      <Icon name={icon} />
+/** The bar pinned to the bottom: Home, Cart and More. More opens everything else. */
+export function BottomNav({ current, onExplore, onCart, onRecipes, onBudget, onProfile, onCommunity, onFeedback }: Props) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  const tab = (id: NavTab, label: string, icon: 'home' | 'cart' | 'more', go: () => void) => {
+    const on = open ? id === 'more' : current === id;
+    return (
+      <button className={`nav-item ${on ? 'on' : ''}`} aria-current={on ? 'page' : undefined} aria-expanded={id === 'more' ? open : undefined} onClick={go}>
+        <Icon name={icon} />
+        <span>{label}</span>
+      </button>
+    );
+  };
+
+  const row = (label: string, go: () => void, soon = false) => (
+    <button
+      className="more-row"
+      onClick={() => {
+        setOpen(false);
+        go();
+      }}
+    >
       <span>{label}</span>
-      {soon && <SoonBadge />}
+      {soon && <span className="soon-pill">{S.soon.badge}</span>}
     </button>
   );
+
   return (
-    <nav className="bottom-nav" aria-label={S.nav.label}>
-      {tab('explore', S.nav.explore, 'search', onExplore)}
-      {tab('cart', S.nav.cart, 'cart', onCart)}
-      <button className="nav-item nav-scan" aria-label={S.nav.scanLabel} onClick={onScan}>
-        <span className="nav-scan-ring">
-          <Icon name="scan" size={32} />
-        </span>
-        <span>{S.nav.scan}</span>
-      </button>
-      {tab('community', S.nav.community, 'community', onCommunity, true)}
-      {tab('profile', S.nav.profile, 'profile', onProfile)}
-    </nav>
+    <>
+      {open && (
+        <section className="more-sheet" aria-label={S.nav.more}>
+          <div className="more-list">
+            <div className="more-top">
+              <h2>{S.nav.more}</h2>
+              <button className="btn secondary" onClick={() => setOpen(false)}>
+                {S.nav.close}
+              </button>
+            </div>
+            {RECIPES_ON && row(S.explore.tabs.recipes, onRecipes)}
+            {row(S.explore.tabs.budget, onBudget)}
+            {row(S.nav.profile, onProfile)}
+            {row(S.nav.community, onCommunity, true)}
+            {row(S.nav.feedback, onFeedback)}
+          </div>
+        </section>
+      )}
+      <nav className="bottom-nav" aria-label={S.nav.label}>
+        {tab('explore', S.nav.home, 'home', () => {
+          setOpen(false);
+          onExplore();
+        })}
+        {tab('cart', S.nav.cart, 'cart', () => {
+          setOpen(false);
+          onCart();
+        })}
+        {tab('more', S.nav.more, 'more', () => setOpen((o) => !o))}
+      </nav>
+    </>
   );
 }

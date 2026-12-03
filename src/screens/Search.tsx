@@ -188,6 +188,18 @@ export function Search({ onBack, pick, initialCategory, onOpenList }: Props) {
         </label>
       </div>
 
+      {!pick && !text && !panel && nFilters === 0 && (
+        <section aria-label={S.search.category}>
+          <div className="chips search-cats">
+            {CATEGORIES.map((c) => (
+              <button key={c.id} className="chip cat" style={{ '--cat': c.color, '--cat-ink': c.ink } as React.CSSProperties} onClick={() => toggleCategory(c.id)}>
+                {c.label}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       {panel && (
         <section className="filter-panel">
           <h3>{S.search.category}</h3>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { S } from '../strings';
-import { BottomNav } from '../components/BottomNav';
+import { BottomNav, type MoreActions } from '../components/BottomNav';
 import { ProfilePhoto } from '../components/ProfilePhoto';
 import { QuestionFlow, type Question } from '../components/QuestionFlow';
 import type { Account } from '../lib/auth';
@@ -22,8 +22,7 @@ interface Props {
   account: Account | null;
   onExplore: () => void;
   onCart: () => void;
-  onScan: () => void;
-  onCommunity: () => void;
+  more: MoreActions;
   onSettings: () => void;
 }
 
@@ -35,7 +34,7 @@ const CHOICE_FIELDS: ChoiceField[] = ['gender', 'household_size_band', 'has_kids
 const label = (v: string) => S.profile.labels[v] ?? v;
 
 /** The Profile tab: the shopper's switches and answers, each one changeable or removable on the spot. */
-export function Profile({ account, onExplore, onCart, onScan, onCommunity, onSettings }: Props) {
+export function Profile({ account, onExplore, onCart, more, onSettings }: Props) {
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState<ProfileError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,7 +78,7 @@ export function Profile({ account, onExplore, onCart, onScan, onCommunity, onSet
       setAsk(null);
     });
 
-  const nav = <BottomNav current="profile" onExplore={onExplore} onCart={onCart} onScan={onScan} onCommunity={onCommunity} onProfile={() => undefined} />;
+  const nav = <BottomNav current="more" onExplore={onExplore} onCart={onCart} {...more} />;
 
   const errorLine = error && (
     <p className="hint profile-error" role="alert">
