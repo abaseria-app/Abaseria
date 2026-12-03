@@ -75,12 +75,12 @@ export function Explore({ activeTripId, onScan, onType, onSearch, onTrip, onCart
         {view === 'products' ? (
           <>
             <TotalCard activeTripId={activeTripId} onTrip={onTrip} onCart={onCart} />
-            <div className="scan-pair">
-              <button className="btn primary big snap" onClick={onScan}>
-                <Icon name="scan" size={28} />
+            <div className="snap-block">
+              <button className="snap-circle" onClick={onScan}>
+                <Icon name="scan" size={44} />
                 <span>{S.landing.scan}</span>
               </button>
-              <button className="btn secondary big" onClick={onType}>
+              <button className="btn secondary home-type" onClick={onType}>
                 {S.landing.type}
               </button>
             </div>
