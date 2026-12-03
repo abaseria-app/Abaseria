@@ -131,6 +131,7 @@ export function Shopping({ tripId, onFinish, onHome, onCancelled, startCapture, 
 
   async function cancelTrip() {
     await db.trips.update(tripId, { cancelledAt: new Date().toISOString() });
+    await db.tripReceipts.delete(tripId);
     await logEvent('trip_cancelled', tripId, { items: live.length, total });
     await setSetting('activeTripId', '');
     onCancelled();

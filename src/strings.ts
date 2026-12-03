@@ -502,6 +502,32 @@ export const S = {
     cols: ['Tester', 'Basket', 'Coverage', 'Trips', 'Came back'],
   },
 
+  endTrip: {
+    back: 'Back',
+    receiptTitle: 'Keep a photo of your receipt?',
+    receiptSub: 'It stays on this phone for 90 days. Your date, total and items stay in your history.',
+    scan: 'Scan receipt',
+    noThanks: 'No thanks',
+    keep: 'Keep photo',
+    retake: 'Retake',
+    remove: 'Remove',
+    photoAlt: 'Your receipt',
+    photoError: 'Couldn’t read that photo. Try again.',
+    pantryTitle: 'Add all items to your Pantry?',
+    pantrySub: (n: number) => `${n} ${n === 1 ? 'item' : 'items'}. Pantry isn’t open yet, so we’ll remember your answer for when it is.`,
+    addAll: 'Add all',
+    notNow: 'Not now',
+  },
+
+  tripDetail: {
+    close: 'Close',
+    noItems: 'No items were logged on this trip.',
+    until: (d: string) => `Receipt photo is deleted on ${d}.`,
+    noPhoto: 'No receipt photo for this trip.',
+    deletePhoto: 'Delete photo',
+    deleteAsk: 'Delete this receipt photo? This can’t be undone.',
+  },
+
   nav: {
     label: 'Main',
     home: 'Home',
@@ -553,6 +579,7 @@ export const S = {
 
   // Budget tab on Explore (Budget Module Plan, Nov 16). Everything here stays on the phone.
   budget: {
+    groceryByCategory: 'Groceries by item category',
     views: { overview: 'Overview', records: 'Records', bills: 'Bills', income: 'Income', goals: 'Goals' } as Record<string, string>,
     viewsLabel: 'Budget sections',
     prevMonth: 'Previous month',

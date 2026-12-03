@@ -1,5 +1,8 @@
 // The Budget tab on Explore: the whole household's month, with groceries filled in from trips.
 // Budget Module Plan steps B2–B8. Everything is read from and saved to the phone only.
+import { categoryBreakdown } from '../lib/breakdown';
+import { CATEGORY_BY_ID } from '../lib/categories';
+import type { Item, Trip } from '../lib/db';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { S } from '../strings';
@@ -29,6 +32,8 @@ import {
   type BudgetBill,
   type MonthView,
   type Row,
+  monthOf,
+  type TripSpend,
 } from '../lib/budget';
 import {
   addToGoal,
@@ -91,7 +96,7 @@ export function Budget() {
       db.items.toArray(),
       db.settings.get('monthlyBudget'),
     ]);
-    return { expenses, income, bills, goals, months, trips: tripSpends(trips, items), grocery: parseBudget(grocery?.value ?? null) };
+    return { expenses, income, bills, goals, months, trips: tripSpends(trips, items), allItems: items, tripRows: trips, grocery: parseBudget(grocery?.value ?? null) };
   }, []);
 
   useEffect(() => {
@@ -154,7 +159,7 @@ export function Budget() {
 interface OverviewProps {
   v: MonthView;
   month: string;
-  data: { grocery: { centavos: number } | null };
+  data: { grocery: { centavos: number } | null; trips: TripSpend[]; allItems: Item[]; tripRows: Trip[] };
   expenseById: Map<number, BudgetExpense>;
   setSheet: (s: Sheet) => void;
   setView: (v: View) => void;
@@ -234,6 +239,8 @@ function Overview({ v, month, data, expenseById, setSheet, setView, onExport }: 
         </p>
       </section>
 
+      <GroceryBreakdown month={month} data={data} />
+
       <section>
         <div className="section-head">
           <h2>{T.recent}</h2>
@@ -254,6 +261,32 @@ function Overview({ v, month, data, expenseById, setSheet, setView, onExport }: 
       <p className="hint small">{T.onPhone}</p>
       <button className="link" onClick={onExport}>{T.exportCsv}</button>
     </>
+  );
+}
+
+/** This month's shopping trips split by item category. Typed-in grocery expenses aren't items, so they're not here. */
+function GroceryBreakdown({ month, data }: { month: string; data: OverviewProps['data'] }) {
+  const inMonth = new Set(data.trips.filter((t) => monthOf(t.date) === month).map((t) => t.tripId));
+  if (!inMonth.size) return null;
+  const trips = data.tripRows
+    .filter((t) => inMonth.has(t.id!))
+    .map((t) => ({ startedAt: t.startedAt, receiptCentavos: t.receiptTotalCentavos, items: data.allItems.filter((i) => i.tripId === t.id && !i.removed) }));
+  const b = categoryBreakdown(trips, new Date(0), new Date(8.64e15));
+  const pct = percentages(b.slices.map((s) => s.centavos));
+  return (
+    <section className="pie-card">
+      <h2>{T.groceryByCategory}</h2>
+      <ul className="legend">
+        {b.slices.map((s, i) => (
+          <li key={s.id}>
+            <span className="dot" style={{ background: s.id === 'unitemized' ? '#d6d3d1' : CATEGORY_BY_ID[s.id].color }} />
+            <span className="legend-name">{s.id === 'unitemized' ? S.home.unitemized : CATEGORY_BY_ID[s.id].label}</span>
+            <span className="legend-amt">{formatPeso(s.centavos)}</span>
+            <span className="legend-pct">{pct[i]}%</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
