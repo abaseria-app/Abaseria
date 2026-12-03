@@ -506,6 +506,7 @@ export const S = {
     label: 'Main',
     home: 'Home',
     more: 'More',
+    pantry: 'Pantry',
     close: 'Close',
     feedback: 'Send feedback',
     cart: 'Cart',

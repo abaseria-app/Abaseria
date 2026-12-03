@@ -8,6 +8,7 @@ export type NavTab = 'explore' | 'cart' | 'more';
 export interface MoreActions {
   onRecipes: () => void;
   onBudget: () => void;
+  onPantry: () => void;
   onProfile: () => void;
   onCommunity: () => void;
   onFeedback: () => void;
@@ -20,7 +21,7 @@ interface Props extends MoreActions {
 }
 
 /** The bar pinned to the bottom: Home, Cart and More. More opens everything else. */
-export function BottomNav({ current, onExplore, onCart, onRecipes, onBudget, onProfile, onCommunity, onFeedback }: Props) {
+export function BottomNav({ current, onExplore, onCart, onRecipes, onBudget, onPantry, onProfile, onCommunity, onFeedback }: Props) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -66,6 +67,7 @@ export function BottomNav({ current, onExplore, onCart, onRecipes, onBudget, onP
             </div>
             {RECIPES_ON && row(S.explore.tabs.recipes, onRecipes)}
             {row(S.explore.tabs.budget, onBudget)}
+            {row(S.nav.pantry, onPantry, true)}
             {row(S.nav.profile, onProfile)}
             {row(S.nav.community, onCommunity, true)}
             {row(S.nav.feedback, onFeedback)}
