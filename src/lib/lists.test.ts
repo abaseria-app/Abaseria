@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db';
 import {
   addLines, addToCurrent, allLists, catalogLine, clearTicked, createList, currentList, deleteList, ensureCurrentList, formatGrams, listLines,
-  openQuantities,
+  openQuantities, toggleStock,
   recipeLines, renameList, setCurrent, toggleLine, updateLine,
 } from './lists';
 import { costRecipe, type Ingredient, type Recipe, type RecipeLine } from './recipes';
@@ -261,5 +261,20 @@ describe('adding from product search', () => {
     expect((await listLines(a.id!))[0].quantity).toBe(1);
     await first!.undo();
     expect(await listLines(a.id!)).toHaveLength(0);
+  });
+});
+
+describe('on stock', () => {
+  it('leaves the line out of what to buy, and needing it again starts from the new amount', async () => {
+    const list = await createList('Lingguhan');
+    await addLines(list.id!, [{ label: 'toyo', quantity: 2, source: 'typed' }]);
+    const [line] = await listLines(list.id!);
+    await toggleStock(line.id!);
+    expect((await openQuantities(list.id!)).size).toBe(0);
+    const r = await addToCurrent({ label: 'toyo', source: 'typed' });
+    expect(r).toMatchObject({ merged: false, quantity: 1 });
+    await r!.undo();
+    expect((await listLines(list.id!))[0]).toMatchObject({ quantity: 2 });
+    expect((await listLines(list.id!))[0].onStock).toBeTruthy();
   });
 });
