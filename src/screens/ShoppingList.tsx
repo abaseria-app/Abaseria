@@ -7,7 +7,7 @@ import { db } from '../lib/db';
 import { CATEGORY_BY_ID } from '../lib/categories';
 import {
   addLines, allLists, catalogLine, clearTicked, createList, deleteList, formatGrams, MAX_NAME, MAX_QUANTITY, removeLine, renameList,
-  setCurrent, sortLines, toggleLine, updateLine, type ListItem,
+  setCurrent, sortLines, toggleLine, toggleStock, updateLine, type ListItem,
 } from '../lib/lists';
 import type { CatalogItem } from '../lib/search';
 import { Search } from './Search';
@@ -69,7 +69,8 @@ export function ShoppingListScreen({ onBack }: { onBack: () => void }) {
     );
   }
 
-  const open = (lines ?? []).filter((l) => !l.checkedAt);
+  const open = (lines ?? []).filter((l) => !l.checkedAt && !l.onStock);
+  const stocked = (lines ?? []).filter((l) => !l.checkedAt && l.onStock);
   const ticked = (lines ?? []).filter((l) => l.checkedAt);
   const groups: Array<{ category: ListItem['category']; lines: ListItem[] }> = [];
   for (const l of open) {
@@ -171,7 +172,7 @@ export function ShoppingListScreen({ onBack }: { onBack: () => void }) {
         </form>
       )}
 
-      {!open.length && !ticked.length ? (
+      {!open.length && !stocked.length && !ticked.length ? (
         <p className="hint list-empty">{S.lists.empty}</p>
       ) : (
         <>
@@ -185,6 +186,16 @@ export function ShoppingListScreen({ onBack }: { onBack: () => void }) {
               </ul>
             </section>
           ))}
+          {!!stocked.length && (
+            <section className="list-group stocked">
+              <h2 className="label">{S.lists.stocked(stocked.length)}</h2>
+              <ul className="list-lines">
+                {stocked.map((l) => (
+                  <Line key={l.id} line={l} />
+                ))}
+              </ul>
+            </section>
+          )}
           {!!ticked.length && (
             <section className="list-group done">
               <h2 className="label">{S.lists.ticked(ticked.length)}</h2>
@@ -244,6 +255,24 @@ export function ShoppingListScreen({ onBack }: { onBack: () => void }) {
 function Line({ line }: { line: ListItem }) {
   const done = !!line.checkedAt;
   const must = line.priority === 'must';
+  if (line.onStock && !done) {
+    return (
+      <li className="list-line stocked">
+        <span className="list-text">
+          <span className="list-label">{line.label}</span>
+          {line.note && <small>{line.note}</small>}
+          <span className="list-controls">
+            <button className="chip list-priority" aria-label={S.lists.needAria(line.label)} onClick={() => void toggleStock(line.id!)}>
+              {S.lists.need}
+            </button>
+          </span>
+        </span>
+        <button className="link list-remove" aria-label={S.lists.removeAria(line.label)} onClick={() => void removeLine(line.id!)}>
+          ×
+        </button>
+      </li>
+    );
+  }
   return (
     <li className={`list-line ${done ? 'done' : ''} ${must ? '' : 'extra'}`}>
       <input type="checkbox" className="ing-check" checked={done} aria-label={S.lists.tickAria(line.label)} onChange={() => void toggleLine(line.id!)} />
@@ -271,6 +300,9 @@ function Line({ line }: { line: ListItem }) {
               onClick={() => void updateLine(line.id!, { priority: must ? 'extra' : 'must' })}
             >
               {must ? S.lists.must : S.lists.extra}
+            </button>
+            <button className="chip list-priority list-stock" aria-label={S.lists.stockAria(line.label)} onClick={() => void toggleStock(line.id!)}>
+              {S.lists.stock}
             </button>
           </span>
         )}
