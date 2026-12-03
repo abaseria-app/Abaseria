@@ -2,7 +2,7 @@ import { S } from '../strings';
 import { BottomNav, type MoreActions } from '../components/BottomNav';
 import { TopBannerSlot } from '../components/AdSlot';
 
-export type SoonFeature = 'community' | 'pantry';
+export type SoonFeature = 'community';
 
 interface Props {
   feature: SoonFeature;

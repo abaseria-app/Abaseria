@@ -4,6 +4,7 @@ import { S } from '../strings';
 import { db, setSetting } from '../lib/db';
 import { formatPeso, parsePesoInput } from '../lib/money';
 import { logEvent } from '../lib/events';
+import { syncPantry } from '../lib/pantry';
 import { coveragePct } from '../lib/export';
 import { EndTripQuestions } from '../components/EndTripQuestions';
 
@@ -37,6 +38,7 @@ export function Cashier({ tripId, testMode, onBack, onEnded }: Props) {
       receiptItemCount: count,
       pantryAdd,
     });
+    await syncPantry().catch(() => {});
     await logEvent('receipt_check', tripId, {
       matched,
       receipt_total: matched ? total : receiptCentavos,

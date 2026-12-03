@@ -18,6 +18,7 @@ import { RecipeDetail } from './screens/Recipes';
 import { ShoppingListScreen } from './screens/ShoppingList';
 import { ComingSoon, type SoonFeature } from './screens/ComingSoon';
 import { Profile } from './screens/Profile';
+import { Pantry } from './screens/Pantry';
 import { QuestionFlow } from './components/QuestionFlow';
 import { markShown, recordVisit, type QuestionSet } from './lib/visits';
 import type { CategoryId } from './lib/categories';
@@ -26,7 +27,7 @@ import { NoticeBanner } from './components/NoticeBanner';
 import { dismissNotice, loadNotices, type Notice } from './lib/notices';
 import { LOGIN_REQUIRED, initAuth, onAccountChange, readReturn, savedAccount, type Account } from './lib/auth';
 
-type Route = 'loading' | 'login' | 'explore' | 'home' | 'start' | 'shop' | 'cashier' | 'settings' | 'ocrcheck' | 'results' | 'search' | 'soon' | 'profile' | 'recipe' | 'list' | 'feedback';
+type Route = 'loading' | 'login' | 'explore' | 'home' | 'start' | 'shop' | 'cashier' | 'settings' | 'ocrcheck' | 'results' | 'search' | 'soon' | 'profile' | 'recipe' | 'list' | 'feedback' | 'pantry';
 /** Screens a back button can return to. */
 type Base = 'explore' | 'home';
 
@@ -172,7 +173,7 @@ export default function App() {
   const moreActions = {
     onRecipes: () => openExplore('recipes'),
     onBudget: () => openExplore('budget'),
-    onPantry: () => openSoon('pantry'),
+    onPantry: () => setRoute('pantry'),
     onProfile: () => setRoute('profile'),
     onCommunity: () => openSoon('community'),
     onFeedback: () => {
@@ -257,6 +258,8 @@ export default function App() {
         );
       case 'soon':
         return <ComingSoon key={soon} feature={soon} onExplore={() => openExplore('products')} onCart={openCart} onScan={() => scan('explore')} more={moreActions} />;
+      case 'pantry':
+        return <Pantry onExplore={() => openExplore('products')} onCart={openCart} more={moreActions} />;
       case 'profile':
         return (
           <Profile
