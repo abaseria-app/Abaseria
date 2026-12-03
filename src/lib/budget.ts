@@ -69,6 +69,10 @@ export interface BudgetExpense {
   amountCentavos: number;
   /** 'bill': made by Mark paid, and removed again by Undo. */
   source: 'manual' | 'bill';
+  /** The account it was paid from; its balance was lowered by this amount. Missing: nothing was deducted. */
+  paidFrom?: number | null;
+  /** How much of an utang this payment cleared, so Undo can put it back. */
+  debtPaidCentavos?: number;
   billId?: number | null;
   /** A receipt photo kept on the phone (budgetPhotos). No text is read from it. */
   photoId?: number | null;
@@ -92,10 +96,26 @@ export interface BudgetBill {
   amountCentavos: number;
   /** YYYY-MM-DD. For a monthly bill: the first month it's due, and the day of the month. */
   firstDue: string;
-  repeats: 'monthly' | 'once';
+  repeats: 'monthly' | 'quarterly' | 'yearly' | 'once';
+  /** Account or policy number. Kept on this phone only. */
+  accountNo?: string;
+  notes?: string;
+  /** Utang: what's still owed. 0 = cleared. Missing or null: an ordinary bill. */
+  debtCentavos?: number | null;
   /** Month (YYYY-MM) → the expense Mark paid created. */
   paid: Record<string, number>;
   createdAt: string;
+}
+
+/** Money the household keeps somewhere, or a credit card. Typed in by the user; never linked to a bank. */
+export interface BudgetAccount {
+  id?: number;
+  kind: 'cash' | 'bank' | 'ewallet' | 'card';
+  name: string;
+  /** What's in it. For a card: what's owed on it. */
+  balanceCentavos: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface GoalContribution {
@@ -156,6 +176,8 @@ export function dueDateIn(bill: Pick<BudgetBill, 'firstDue' | 'repeats'>, month:
   const first = monthOf(bill.firstDue);
   if (bill.repeats === 'once') return first === month ? bill.firstDue : null;
   if (month < first) return null;
+  const months = (Number(month.slice(0, 4)) - Number(first.slice(0, 4))) * 12 + Number(month.slice(5, 7)) - Number(first.slice(5, 7));
+  if ((bill.repeats === 'quarterly' && months % 3) || (bill.repeats === 'yearly' && months % 12)) return null;
   const day = Math.min(Number(bill.firstDue.slice(8, 10)), daysInMonth(month));
   return `${month}-${String(day).padStart(2, '0')}`;
 }
@@ -176,6 +198,8 @@ export function billsForMonth(bills: BudgetBill[], month: string, today: string,
     if (!due) continue;
     const paidId = bill.paid?.[month];
     const paidExpenseId = paidId != null && expenseIds.has(paidId) ? paidId : null;
+    // A cleared utang stops asking.
+    if (bill.debtCentavos === 0 && paidExpenseId == null) continue;
     out.push({ bill, due, paidExpenseId, overdue: paidExpenseId == null && due < today });
   }
   return out.sort((a, b) => Number(a.paidExpenseId != null) - Number(b.paidExpenseId != null) || a.due.localeCompare(b.due) || a.bill.name.localeCompare(b.bill.name));

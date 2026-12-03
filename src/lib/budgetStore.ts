@@ -2,7 +2,8 @@
 // can never touch another (the website calculator deleted by list position and removed the wrong row).
 import { db } from './db';
 import type { BudgetBill, BudgetCategory, BudgetGoal, BudgetIncome } from './budget';
-import { dueDateIn, monthOf } from './budget';
+import { dueDateIn, monthOf, type BudgetAccount, type BudgetExpense } from './budget';
+import { balanceAfter } from './household';
 import { manilaDay } from './visits';
 
 const now = () => new Date().toISOString();
@@ -13,29 +14,76 @@ export interface ExpenseInput {
   category: BudgetCategory;
   amountCentavos: number;
   photoId?: number | null;
+  /** Leave out to keep what an edited record had; null deducts nothing. */
+  paidFrom?: number | null;
 }
+
+/** Takes money out of an account (or onto a card). Refuses to take a cash, bank or e-wallet balance below zero. */
+async function spend(accountId: number | null | undefined, centavos: number) {
+  if (accountId == null) return;
+  const a = await db.budgetAccounts.get(accountId);
+  if (!a) return;
+  const balanceCentavos = balanceAfter(a, centavos);
+  if (centavos > 0 && a.kind !== 'card' && balanceCentavos < 0) throw new Error(`${a.name} doesn’t have that much. Update its balance or pick another.`);
+  await db.budgetAccounts.update(accountId, { balanceCentavos, updatedAt: now() });
+}
+
+/** Puts back what an expense took. An account deleted since is left alone. */
+const refund = (e: BudgetExpense) => spend(e.paidFrom, -e.amountCentavos);
+
+export async function saveAccount(input: Pick<BudgetAccount, 'kind' | 'name' | 'balanceCentavos'>, id?: number): Promise<number> {
+  const clean = { ...input, name: input.name.trim(), updatedAt: now() };
+  if (id != null) {
+    await db.budgetAccounts.update(id, clean);
+    return id;
+  }
+  return db.budgetAccounts.add({ ...clean, createdAt: now() });
+}
+
+export const deleteAccount = (id: number) => db.budgetAccounts.delete(id);
 
 /** Adds an expense, or saves changes to one. Changing a bill payment keeps its link to the bill. */
 export async function saveExpense(input: ExpenseInput, id?: number): Promise<number> {
   const clean = { ...input, name: input.name.trim() };
-  if (id != null) {
+  if (clean.paidFrom === undefined) delete clean.paidFrom;
+  return db.transaction('rw', [db.budgetExpenses, db.budgetBills, db.budgetPhotos, db.budgetAccounts], async () => {
+    if (id == null) {
+      await spend(clean.paidFrom, clean.amountCentavos);
+      return db.budgetExpenses.add({ ...clean, source: 'manual', billId: null, createdAt: now() });
+    }
     const old = await db.budgetExpenses.get(id);
     if (!old) throw new Error('That record is gone.');
+    await refund(old);
+    await spend(clean.paidFrom === undefined ? old.paidFrom : clean.paidFrom, clean.amountCentavos);
+    // An utang payment whose amount changed clears that much more or less of it.
+    let debtPaidCentavos = old.debtPaidCentavos;
+    if (old.billId != null && debtPaidCentavos != null) {
+      const bill = await db.budgetBills.get(old.billId);
+      if (bill?.debtCentavos != null) {
+        const owed = bill.debtCentavos + debtPaidCentavos;
+        debtPaidCentavos = Math.min(owed, clean.amountCentavos);
+        await db.budgetBills.update(old.billId, { debtCentavos: owed - debtPaidCentavos });
+      }
+    }
     // A bill payment moved to another month no longer pays this month's bill.
     if (old.billId != null && monthOf(old.date) !== monthOf(clean.date)) await unlinkBill(old.billId, id);
     if (old.photoId != null && old.photoId !== clean.photoId) await db.budgetPhotos.delete(old.photoId);
-    await db.budgetExpenses.update(id, clean);
+    await db.budgetExpenses.update(id, { ...clean, debtPaidCentavos });
     return id;
-  }
-  return db.budgetExpenses.add({ ...clean, source: 'manual', billId: null, createdAt: now() });
+  });
 }
 
-/** Removes exactly this expense, its receipt photo, and its "paid" mark on a bill. */
+/** Removes exactly this expense, its receipt photo and its "paid" mark on a bill, and gives the money back. */
 export async function deleteExpense(id: number): Promise<void> {
-  await db.transaction('rw', db.budgetExpenses, db.budgetBills, db.budgetPhotos, async () => {
+  await db.transaction('rw', [db.budgetExpenses, db.budgetBills, db.budgetPhotos, db.budgetAccounts], async () => {
     const e = await db.budgetExpenses.get(id);
     if (!e) return;
-    if (e.billId != null) await unlinkBill(e.billId, id);
+    await refund(e);
+    if (e.billId != null) {
+      await unlinkBill(e.billId, id);
+      const bill = await db.budgetBills.get(e.billId);
+      if (bill?.debtCentavos != null && e.debtPaidCentavos) await db.budgetBills.update(e.billId, { debtCentavos: bill.debtCentavos + e.debtPaidCentavos });
+    }
     if (e.photoId != null) await db.budgetPhotos.delete(e.photoId);
     await db.budgetExpenses.delete(id);
   });
@@ -63,7 +111,7 @@ export const deleteIncome = (id: number) => db.budgetIncome.delete(id);
 
 // Bills -------------------------------------------------------------------------------------------------
 
-export async function saveBill(input: Pick<BudgetBill, 'name' | 'category' | 'amountCentavos' | 'firstDue' | 'repeats'>, id?: number): Promise<number> {
+export async function saveBill(input: Pick<BudgetBill, 'name' | 'category' | 'amountCentavos' | 'firstDue' | 'repeats' | 'accountNo' | 'notes' | 'debtCentavos'>, id?: number): Promise<number> {
   const clean = { ...input, name: input.name.trim() };
   if (id != null) {
     await db.budgetBills.update(id, clean);
@@ -84,15 +132,19 @@ export async function deleteBill(id: number): Promise<void> {
  * Records this month's payment as an expense and marks the bill paid. Dated today when paying in the bill's
  * month, otherwise on the due date, so the payment counts toward the month the bill belongs to.
  */
-export async function markBillPaid(billId: number, month: string, amountCentavos: number, today: string = manilaDay()): Promise<number> {
-  return db.transaction('rw', db.budgetBills, db.budgetExpenses, async () => {
+export async function markBillPaid(billId: number, month: string, amountCentavos: number, today: string = manilaDay(), paidFrom: number | null = null): Promise<number> {
+  return db.transaction('rw', db.budgetBills, db.budgetExpenses, db.budgetAccounts, async () => {
     const bill = await db.budgetBills.get(billId);
     if (!bill) throw new Error('That bill is gone.');
     const due = dueDateIn(bill, month);
     if (!due) throw new Error('That bill isn’t due this month.');
     const existing = bill.paid?.[month];
     if (existing != null && (await db.budgetExpenses.get(existing))) return existing;
+    await spend(paidFrom, amountCentavos);
+    const debtPaidCentavos = bill.debtCentavos != null ? Math.min(bill.debtCentavos, amountCentavos) : undefined;
     const expenseId = await db.budgetExpenses.add({
+      paidFrom,
+      debtPaidCentavos,
       date: monthOf(today) === month ? today : due,
       name: bill.name,
       category: bill.category,
@@ -102,7 +154,10 @@ export async function markBillPaid(billId: number, month: string, amountCentavos
       photoId: null,
       createdAt: now(),
     });
-    await db.budgetBills.update(billId, { paid: { ...(bill.paid ?? {}), [month]: expenseId } });
+    await db.budgetBills.update(billId, {
+      paid: { ...(bill.paid ?? {}), [month]: expenseId },
+      ...(debtPaidCentavos != null ? { debtCentavos: bill.debtCentavos! - debtPaidCentavos } : {}),
+    });
     return expenseId;
   });
 }

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 // The Budget tab on Explore: the whole household's month, with groceries filled in from trips.
 // Budget Module Plan steps B2–B8. Everything is read from and saved to the phone only.
 import { categoryBreakdown } from '../lib/breakdown';
@@ -34,9 +35,13 @@ import {
   type Row,
   monthOf,
   type TripSpend,
+  type BudgetAccount,
 } from '../lib/budget';
+import { balanceAfter, totals, unpaidTotal } from '../lib/household';
 import {
   addToGoal,
+  deleteAccount,
+  saveAccount,
   deleteBill,
   deleteExpense,
   deleteGoal,
@@ -52,14 +57,15 @@ import {
   unmarkBillPaid,
 } from '../lib/budgetStore';
 
-type View = 'overview' | 'records' | 'bills' | 'income' | 'goals';
-const VIEWS: View[] = ['overview', 'records', 'bills', 'income', 'goals'];
+type View = 'home' | 'pera' | 'overview' | 'records' | 'bills' | 'income' | 'goals';
+const REPORTS: View[] = ['overview', 'records', 'income'];
 
 type Sheet =
   | { kind: 'expense'; expense?: BudgetExpense }
   | { kind: 'income'; income?: BudgetIncome }
   | { kind: 'bill'; bill?: BudgetBill }
   | { kind: 'pay'; due: BillDue }
+  | { kind: 'account'; account?: BudgetAccount }
   | { kind: 'goal'; goal?: BudgetGoal }
   | { kind: 'addToGoal'; goal: BudgetGoal }
   | { kind: 'monthBudget' }
@@ -80,13 +86,13 @@ export function Budget() {
   const today = manilaDay();
   const current = thisMonth();
   const [month, setMonth] = useState(current);
-  const [view, setView] = useState<View>('overview');
+  const [view, setView] = useState<View>('home');
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [query, setQuery] = useState('');
   const [note, setNote] = useState<string | null>(null);
 
   const data = useLiveQuery(async () => {
-    const [expenses, income, bills, goals, months, trips, items, grocery] = await Promise.all([
+    const [expenses, income, bills, goals, months, trips, items, grocery, accounts] = await Promise.all([
       db.budgetExpenses.toArray(),
       db.budgetIncome.toArray(),
       db.budgetBills.toArray(),
@@ -95,8 +101,9 @@ export function Budget() {
       db.trips.toArray(),
       db.items.toArray(),
       db.settings.get('monthlyBudget'),
+      db.budgetAccounts.toArray(),
     ]);
-    return { expenses, income, bills, goals, months, trips: tripSpends(trips, items), allItems: items, tripRows: trips, grocery: parseBudget(grocery?.value ?? null) };
+    return { accounts, expenses, income, bills, goals, months, trips: tripSpends(trips, items), allItems: items, tripRows: trips, grocery: parseBudget(grocery?.value ?? null) };
   }, []);
 
   useEffect(() => {
@@ -119,27 +126,39 @@ export function Budget() {
 
   return (
     <section className="budget">
-      <div className="month-switch">
-        <button className="month-arrow" aria-label={T.prevMonth} onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
-        <h2>{fmtMonth(month)}</h2>
-        <button className="month-arrow" aria-label={T.nextMonth} onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
-      </div>
-      {month !== current && (
-        <button className="link month-today" onClick={() => setMonth(current)}>
-          {T.thisMonth}
+      {view !== 'home' && (
+        <button className="link plan-back" onClick={() => { setView('home'); setMonth(current); }}>
+          {T.plan.back}
         </button>
       )}
-
-      <nav className="chips budget-views" aria-label={T.viewsLabel}>
-        {VIEWS.map((id) => (
-          <button key={id} className={`chip ${view === id ? 'on' : ''}`} aria-pressed={view === id} onClick={() => setView(id)}>
-            {T.views[id]}
-          </button>
-        ))}
-      </nav>
+      {view !== 'home' && view !== 'pera' && view !== 'goals' && (
+        <>
+          <div className="month-switch">
+            <button className="month-arrow" aria-label={T.prevMonth} onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
+            <h2>{fmtMonth(month)}</h2>
+            <button className="month-arrow" aria-label={T.nextMonth} onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
+          </div>
+          {month !== current && (
+            <button className="link month-today" onClick={() => setMonth(current)}>
+              {T.thisMonth}
+            </button>
+          )}
+        </>
+      )}
+      {REPORTS.includes(view) && (
+        <nav className="chips budget-views" aria-label={T.viewsLabel}>
+          {REPORTS.map((id) => (
+            <button key={id} className={`chip ${view === id ? 'on' : ''}`} aria-pressed={view === id} onClick={() => setView(id)}>
+              {T.views[id as 'overview' | 'records' | 'income']}
+            </button>
+          ))}
+        </nav>
+      )}
 
       {note && <p className="toast">{note}</p>}
 
+      {view === 'home' && <PlanHome v={monthView(data, current, today)} accounts={data.accounts} goals={data.goals} setSheet={setSheet} setView={setView} />}
+      {view === 'pera' && <Pera v={monthView(data, current, today)} accounts={data.accounts} setSheet={setSheet} setView={setView} />}
       {view === 'overview' && (
         <Overview v={v} month={month} data={data} expenseById={expenseById} setSheet={setSheet} setView={setView} onExport={() => void exportMonth()} />
       )}
@@ -148,8 +167,174 @@ export function Budget() {
       {view === 'income' && <Income v={v} setSheet={setSheet} />}
       {view === 'goals' && <Goals goals={data.goals} setSheet={setSheet} />}
 
-      {sheet && <SheetFor sheet={sheet} month={month} today={today} v={v} grocery={data.grocery?.centavos ?? null} onClose={close} />}
+      {sheet && <SheetFor sheet={sheet} accounts={data.accounts} month={view === 'home' || view === 'pera' ? current : month} today={today} v={v} grocery={data.grocery?.centavos ?? null} onClose={close} />}
     </section>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Household plan (Dec 4, 2026): free money, the next bill, and three doors
+
+function PlanHome({ v, accounts, goals, setSheet, setView }: { v: MonthView; accounts: BudgetAccount[]; goals: BudgetGoal[]; setSheet: (s: Sheet) => void; setView: (v: View) => void }) {
+  const t = totals(accounts);
+  const unpaid = unpaidTotal(v.bills);
+  const free = t.asset - unpaid;
+  const open = v.bills.filter((b) => b.paidExpenseId == null);
+  const next = open[0];
+  const saved = goals.reduce((s, g) => s + goalSaved(g), 0);
+  return (
+    <>
+      <h2 className="plan-title">{T.plan.title}</h2>
+      <div className="plan-free">
+        {accounts.length ? (
+          <>
+            <span>{free < 0 ? T.plan.short : T.plan.free}</span>
+            <strong>{peso(Math.abs(free))}</strong>
+            <small>{T.plan.freeHint(peso(t.asset), peso(unpaid))}</small>
+          </>
+        ) : (
+          <>
+            <span>{T.plan.start}</span>
+            <button className="btn secondary" onClick={() => setSheet({ kind: 'account' })}>{T.plan.addAccount}</button>
+          </>
+        )}
+      </div>
+      {next && (
+        <div className={`plan-next ${next.overdue ? 'overdue' : ''}`}>
+          <span>
+            <strong>{T.plan.next(next.bill.name)}</strong>
+            <small>{next.overdue ? T.overdue(fmtDay(next.due)) : T.due(fmtDay(next.due))} · {peso(next.bill.amountCentavos)}</small>
+          </span>
+          <button className="btn primary small" onClick={() => setSheet({ kind: 'pay', due: next })}>{T.plan.pay}</button>
+        </div>
+      )}
+      <div className="plan-tiles">
+        <button onClick={() => setView('pera')}>
+          <span>{T.plan.pera}</span>
+          <strong>{peso(t.asset)}</strong>
+          <small>{T.plan.asset}</small>
+        </button>
+        <button onClick={() => setView('bills')}>
+          <span>{T.plan.bayarin}</span>
+          <strong>{peso(unpaid)}</strong>
+          <small>{T.plan.unpaid(open.length)}</small>
+        </button>
+        <button onClick={() => setView('goals')}>
+          <span>{T.plan.ipon}</span>
+          <strong>{peso(saved)}</strong>
+          <small>{T.plan.running(goals.length)}</small>
+        </button>
+      </div>
+      <button className="btn primary wide-top" onClick={() => setSheet({ kind: 'expense' })}>{T.addExpense}</button>
+      <button className="link plan-more" onClick={() => setView('overview')}>{T.plan.reports}</button>
+    </>
+  );
+}
+
+function Pera({ v, accounts, setSheet, setView }: { v: MonthView; accounts: BudgetAccount[]; setSheet: (s: Sheet) => void; setView: (v: View) => void }) {
+  const t = totals(accounts);
+  const unpaid = unpaidTotal(v.bills);
+  const group = (kind: BudgetAccount['kind'], total: number) => {
+    const list = accounts.filter((a) => a.kind === kind);
+    if (!list.length && kind === 'card') return null;
+    return (
+      <section className="pera-group" key={kind}>
+        <h3><span>{T.plan.kindTotals[kind]}</span><span>{peso(total)}</span></h3>
+        {list.map((a) => (
+          <button key={a.id} className="pera-row" onClick={() => setSheet({ kind: 'account', account: a })}>
+            <span>{a.name}</span>
+            <strong>{peso(a.balanceCentavos)}</strong>
+          </button>
+        ))}
+      </section>
+    );
+  };
+  return (
+    <>
+      <div className="pera-total"><span>{T.plan.totalAsset}</span><strong>{peso(t.asset)}</strong></div>
+      {group('cash', t.cash)}
+      {group('bank', t.bank)}
+      {group('ewallet', t.ewallet)}
+      {group('card', t.cardOwed)}
+      <button className="btn primary wide-top" onClick={() => setSheet({ kind: 'account' })}>{T.plan.addAccount}</button>
+      <h2>{T.plan.expenses(fmtMonth(v.month))}</h2>
+      <div className="pera-row static"><span>{T.plan.spent}</span><strong>{peso(v.spent)}</strong></div>
+      <button className="pera-row" onClick={() => setView('bills')}><span>{T.plan.toPay}</span><strong>{peso(unpaid)}</strong></button>
+      <div className="pera-row static"><span>{t.asset - unpaid < 0 ? T.plan.short : T.plan.free}</span><strong>{peso(Math.abs(t.asset - unpaid))}</strong></div>
+      <p className="hint small">{T.plan.peraNote}</p>
+    </>
+  );
+}
+
+/** "How did you pay?" Undefined: not chosen yet. Null: deduct nothing. */
+function PayFrom({ accounts, value, onChange, amount, was }: { accounts: BudgetAccount[]; value: number | null | undefined; onChange: (v: number | null) => void; amount: number | null; was?: { id: number; centavos: number } }) {
+  const [adding, setAdding] = useState(false);
+  // When editing, the old amount counts as back in its account before the new one is taken.
+  const usable = accounts.map((a) => (was && was.id === a.id ? { ...a, balanceCentavos: balanceAfter(a, -was.centavos) } : a));
+  const chosen = usable.find((a) => a.id === value);
+  const after = chosen && amount ? balanceAfter(chosen, amount) : null;
+  return (
+    <>
+      <p className="label">{T.plan.how}</p>
+      <div className="payfrom" role="radiogroup" aria-label={T.plan.how}>
+        {usable.map((a) => (
+          <button key={a.id} role="radio" aria-checked={value === a.id} className={value === a.id ? 'on' : ''} onClick={() => onChange(a.id!)}>
+            <span>{a.name}</span>
+            <span>{a.kind === 'card' ? T.plan.owed(peso(a.balanceCentavos)) : peso(a.balanceCentavos)}</span>
+          </button>
+        ))}
+        <button role="radio" aria-checked={value === null} className={value === null ? 'on' : ''} onClick={() => onChange(null)}>
+          <span>{T.plan.noDeduct}</span>
+        </button>
+      </div>
+      {chosen && after != null && (
+        <p className={`payfrom-preview ${after < 0 ? 'short' : ''}`} role="status">
+          {after < 0 ? T.plan.notEnough(chosen.name, peso(chosen.balanceCentavos)) : chosen.kind === 'card' ? T.plan.cardAfter(chosen.name, peso(chosen.balanceCentavos), peso(after)) : T.plan.after(chosen.name, peso(chosen.balanceCentavos), peso(after))}
+        </p>
+      )}
+      <button className="link" onClick={() => setAdding(true)}>{T.plan.addAccount}</button>
+      {adding && createPortal(<AccountSheet onClose={() => setAdding(false)} />, document.body)}
+    </>
+  );
+}
+
+/** Chosen, and with enough in it. */
+function canPay(accounts: BudgetAccount[], from: number | null | undefined, amount: number | null, was?: { id: number; centavos: number }) {
+  if (from === undefined) return !accounts.length;
+  const a = accounts.find((x) => x.id === from);
+  if (!a || a.kind === 'card' || !amount) return true;
+  return balanceAfter(a, amount - (was && was.id === a.id ? was.centavos : 0)) >= 0;
+}
+
+function AccountSheet({ account, onClose }: { account?: BudgetAccount; onClose: () => void }) {
+  const [kind, setKind] = useState<BudgetAccount['kind']>(account?.kind ?? 'bank');
+  const [name, setName] = useState(account?.name ?? '');
+  const [amount, setAmount] = useState(account ? pesoInput(account.balanceCentavos) : '');
+  const centavos = parsePesoInput(amount);
+  return (
+    <SheetFrame
+      title={account ? T.plan.editAccount : T.plan.newAccount}
+      onClose={onClose}
+      canSave={!!name.trim() && centavos != null}
+      onSave={() => saveAccount({ kind, name, balanceCentavos: centavos! }, account?.id)}
+      onDelete={account ? () => deleteAccount(account.id!) : undefined}
+    >
+      <div className="chips" role="radiogroup" aria-label={T.plan.type}>
+        {(['cash', 'bank', 'ewallet', 'card'] as const).map((k) => (
+          <button key={k} role="radio" aria-checked={kind === k} className={`chip ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)}>
+            {T.plan.kinds[k]}
+          </button>
+        ))}
+      </div>
+      <div className="chips plan-names">
+        {T.plan.names[kind].map((n) => (
+          <button key={n} className={`chip ${name === n ? 'on' : ''}`} onClick={() => setName(n)}>{n}</button>
+        ))}
+      </div>
+      <TextField label={T.sheet.name} value={name} onChange={setName} />
+      <MoneyField label={kind === 'card' ? T.plan.cardBalance : T.plan.balance} value={amount} onChange={setAmount} />
+      <p className="hint small">{T.plan.accountNote}</p>
+    </SheetFrame>
   );
 }
 
@@ -395,6 +580,7 @@ function BillList({ bills, expenseById, month, setSheet }: { bills: BillDue[]; e
             <button className="bill-main" onClick={() => setSheet({ kind: 'bill', bill: b.bill })}>
               <strong>{b.bill.name}</strong>
               <small>{paid ? `${T.paid} ${fmtDay(paid.date)}` : b.overdue ? T.overdue(fmtDay(b.due)) : T.due(fmtDay(b.due))}</small>
+              {b.bill.debtCentavos != null && <small>{b.bill.debtCentavos === 0 ? T.plan.cleared : T.plan.utang(peso(b.bill.debtCentavos), Math.ceil(b.bill.debtCentavos / b.bill.amountCentavos), b.bill.repeats === 'monthly')}</small>}
             </button>
             <span className="bill-amt">{formatPeso(paid?.amountCentavos ?? b.bill.amountCentavos)}</span>
             {paid ? (
@@ -420,7 +606,7 @@ function Bills({ v, expenseById, month, setSheet }: { v: MonthView; expenseById:
         {T.addBill}
       </button>
       {v.bills.length === 0 ? <p className="hint">{T.noBills}</p> : <BillList bills={v.bills} expenseById={expenseById} month={month} setSheet={setSheet} />}
-      {v.unpaidBills > 0 && <p className="hint">{T.unpaidTotal(peso(v.unpaidBills))}</p>}
+      {unpaidTotal(v.bills) > 0 && <p className="hint">{T.unpaidTotal(peso(unpaidTotal(v.bills)))}</p>}
     </>
   );
 }
@@ -591,18 +777,20 @@ function CategoryPicker({ value, onChange }: { value: BudgetCategory; onChange: 
 
 const validDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
 
-function SheetFor({ sheet, month, today, v, grocery, onClose }: { sheet: Sheet; month: string; today: string; v: MonthView; grocery: number | null; onClose: () => void }) {
+function SheetFor({ sheet, accounts, month, today, v, grocery, onClose }: { sheet: Sheet; accounts: BudgetAccount[]; month: string; today: string; v: MonthView; grocery: number | null; onClose: () => void }) {
   // New records in another month start on its 1st, so they land in the month on screen.
   const defaultDate = month === today.slice(0, 7) ? today : `${month}-01`;
   switch (sheet.kind) {
     case 'expense':
-      return <ExpenseSheet expense={sheet.expense} defaultDate={defaultDate} onClose={onClose} />;
+      return <ExpenseSheet accounts={accounts} expense={sheet.expense} defaultDate={defaultDate} onClose={onClose} />;
     case 'income':
       return <IncomeSheet income={sheet.income} defaultDate={defaultDate} onClose={onClose} />;
     case 'bill':
       return <BillSheet bill={sheet.bill} defaultDate={defaultDate} onClose={onClose} />;
     case 'pay':
-      return <PaySheet due={sheet.due} month={month} today={today} onClose={onClose} />;
+      return <PaySheet accounts={accounts} due={sheet.due} month={month} today={today} onClose={onClose} />;
+    case 'account':
+      return <AccountSheet account={sheet.account} onClose={onClose} />;
     case 'goal':
       return <GoalSheet goal={sheet.goal} onClose={onClose} />;
     case 'addToGoal':
@@ -614,7 +802,7 @@ function SheetFor({ sheet, month, today, v, grocery, onClose }: { sheet: Sheet; 
   }
 }
 
-function ExpenseSheet({ expense, defaultDate, onClose }: { expense?: BudgetExpense; defaultDate: string; onClose: () => void }) {
+function ExpenseSheet({ accounts, expense, defaultDate, onClose }: { accounts: BudgetAccount[]; expense?: BudgetExpense; defaultDate: string; onClose: () => void }) {
   const [name, setName] = useState(expense?.name ?? '');
   const [category, setCategory] = useState<BudgetCategory>(expense?.category ?? 'groceries');
   const [amount, setAmount] = useState(expense ? pesoInput(expense.amountCentavos) : '');
@@ -634,17 +822,20 @@ function ExpenseSheet({ expense, defaultDate, onClose }: { expense?: BudgetExpen
     }
   }
 
+  const [from, setFrom] = useState<number | null | undefined>(expense ? (expense.paidFrom ?? null) : undefined);
+  const was = expense?.paidFrom != null ? { id: expense.paidFrom, centavos: expense.amountCentavos } : undefined;
+
   const preview = usePhotoUrl(newPhoto, newPhoto ? null : photoId);
 
   return (
     <SheetFrame
       title={expense ? T.sheet.editExpense : T.sheet.newExpense}
       onClose={onClose}
-      canSave={!!name.trim() && !!centavos && validDate(date)}
+      canSave={!!name.trim() && !!centavos && validDate(date) && canPay(accounts, from, centavos, was)}
       onSave={async () => {
         // The photo is saved only now, so a cancelled sheet leaves nothing behind.
         const finalPhoto = newPhoto ? await savePhoto(newPhoto) : photoId;
-        await saveExpense({ name, category, amountCentavos: centavos!, date, photoId: finalPhoto }, expense?.id);
+        await saveExpense({ name, category, amountCentavos: centavos!, date, photoId: finalPhoto, paidFrom: from ?? null }, expense?.id);
       }}
       onDelete={expense ? () => deleteExpense(expense.id!) : undefined}
     >
@@ -652,6 +843,7 @@ function ExpenseSheet({ expense, defaultDate, onClose }: { expense?: BudgetExpen
       <MoneyField label={T.sheet.amount} value={amount} onChange={setAmount} />
       <DateField label={T.sheet.date} value={date} onChange={setDate} />
       <CategoryPicker value={category} onChange={setCategory} />
+      <PayFrom accounts={accounts} value={from} onChange={setFrom} amount={centavos} was={was} />
 
       <p className="label">{T.sheet.photo}</p>
       {preview ? (
@@ -717,47 +909,88 @@ function IncomeSheet({ income, defaultDate, onClose }: { income?: BudgetIncome; 
 
 function BillSheet({ bill, defaultDate, onClose }: { bill?: BudgetBill; defaultDate: string; onClose: () => void }) {
   const [name, setName] = useState(bill?.name ?? '');
-  const [category, setCategory] = useState<BudgetCategory>(bill?.category ?? 'electricity');
+  const [category, setCategory] = useState<BudgetCategory>(bill?.category ?? 'others');
   const [amount, setAmount] = useState(bill ? pesoInput(bill.amountCentavos) : '');
   const [firstDue, setFirstDue] = useState(bill?.firstDue ?? defaultDate);
   const [repeats, setRepeats] = useState<BudgetBill['repeats']>(bill?.repeats ?? 'monthly');
+  const [accountNo, setAccountNo] = useState(bill?.accountNo ?? '');
+  const [notes, setNotes] = useState(bill?.notes ?? '');
+  const [debt, setDebt] = useState(bill?.debtCentavos != null ? pesoInput(bill.debtCentavos) : '');
+  const [isDebt, setIsDebt] = useState(bill?.debtCentavos != null);
+  const [more, setMore] = useState(!!(bill?.accountNo || bill?.notes));
   const centavos = parsePesoInput(amount);
+  const owed = parsePesoInput(debt);
   return (
     <SheetFrame
       title={bill ? T.sheet.editBill : T.sheet.newBill}
       onClose={onClose}
-      canSave={!!name.trim() && !!centavos && validDate(firstDue)}
-      onSave={() => saveBill({ name, category, amountCentavos: centavos!, firstDue, repeats }, bill?.id)}
+      canSave={!!name.trim() && !!centavos && validDate(firstDue) && (!isDebt || owed != null)}
+      onSave={() => saveBill({ name, category, amountCentavos: centavos!, firstDue, repeats, accountNo: accountNo.trim(), notes: notes.trim(), debtCentavos: isDebt ? owed : null }, bill?.id)}
       onDelete={bill ? () => deleteBill(bill.id!) : undefined}
     >
-      <TextField label={T.sheet.billName} value={name} onChange={setName} placeholder={T.sheet.billPlaceholder} autoFocus={!bill} />
+      {!bill && (
+        <div className="chips plan-names" aria-label={T.plan.tapOne}>
+          {T.plan.billKinds.map((k) => (
+            <button
+              key={k.label}
+              className={`chip ${name === k.label ? 'on' : ''}`}
+              onClick={() => {
+                setName(k.label);
+                setCategory(k.category);
+                setRepeats(k.repeats);
+                setIsDebt(!!k.debt);
+              }}
+            >
+              {k.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <TextField label={T.sheet.billName} value={name} onChange={setName} placeholder={T.sheet.billPlaceholder} />
       <MoneyField label={T.sheet.usualAmount} value={amount} onChange={setAmount} />
       <DateField label={T.sheet.firstDue} value={firstDue} onChange={setFirstDue} />
-      <p className="label">{T.sheet.repeats}</p>
-      <div className="seg" role="radiogroup" aria-label={T.sheet.repeats}>
-        {(['monthly', 'once'] as const).map((r) => (
-          <button key={r} role="radio" aria-checked={repeats === r} className={repeats === r ? 'on' : ''} onClick={() => setRepeats(r)}>
-            {r === 'monthly' ? T.monthly : T.once}
-          </button>
-        ))}
-      </div>
-      <CategoryPicker value={category} onChange={setCategory} />
+      {isDebt && <MoneyField label={T.plan.stillOwed} value={debt} onChange={setDebt} />}
+      <button className="link" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+        {more ? T.plan.less : T.plan.more}
+      </button>
+      {more && (
+        <>
+          <TextField label={T.plan.accountNo} value={accountNo} onChange={setAccountNo} />
+          <p className="label">{T.sheet.repeats}</p>
+          <div className="chips" role="radiogroup" aria-label={T.sheet.repeats}>
+            {(['monthly', 'quarterly', 'yearly', 'once'] as const).map((r) => (
+              <button key={r} role="radio" aria-checked={repeats === r} className={`chip ${repeats === r ? 'on' : ''}`} onClick={() => setRepeats(r)}>
+                {T.plan.repeats[r]}
+              </button>
+            ))}
+          </div>
+          <label className="check-row">
+            <input type="checkbox" checked={isDebt} onChange={(e) => setIsDebt(e.target.checked)} /> {T.plan.isDebt}
+          </label>
+          <TextField label={T.plan.notes} value={notes} onChange={setNotes} />
+          <CategoryPicker value={category} onChange={setCategory} />
+        </>
+      )}
     </SheetFrame>
   );
 }
 
-function PaySheet({ due, month, today, onClose }: { due: BillDue; month: string; today: string; onClose: () => void }) {
-  const [amount, setAmount] = useState(pesoInput(due.bill.amountCentavos));
+function PaySheet({ accounts, due, month, today, onClose }: { accounts: BudgetAccount[]; due: BillDue; month: string; today: string; onClose: () => void }) {
+  const usual = due.bill.debtCentavos != null ? Math.min(due.bill.amountCentavos, due.bill.debtCentavos) : due.bill.amountCentavos;
+  const [amount, setAmount] = useState(pesoInput(usual));
+  const [from, setFrom] = useState<number | null | undefined>(undefined);
   const centavos = parsePesoInput(amount);
   return (
     <SheetFrame
       title={T.sheet.payBill(due.bill.name)}
       onClose={onClose}
-      canSave={!!centavos}
-      onSave={() => markBillPaid(due.bill.id!, month, centavos!, today)}
+      canSave={!!centavos && canPay(accounts, from, centavos)}
+      onSave={() => markBillPaid(due.bill.id!, month, centavos!, today, from ?? null)}
     >
       <p className="hint">{due.overdue ? T.overdue(fmtDay(due.due)) : T.due(fmtDay(due.due))}</p>
-      <MoneyField label={T.sheet.paidAmount} value={amount} onChange={setAmount} autoFocus />
+      {due.bill.accountNo && <p className="hint">{T.plan.accountNo}: {due.bill.accountNo}</p>}
+      <MoneyField label={T.sheet.paidAmount} value={amount} onChange={setAmount} />
+      <PayFrom accounts={accounts} value={from} onChange={setFrom} amount={centavos} />
     </SheetFrame>
   );
 }
