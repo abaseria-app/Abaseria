@@ -531,6 +531,11 @@ export const S = {
   pantry: {
     title: 'Pantry',
     add: 'Add item',
+    addTitle: 'Add to Pantry',
+    addShort: 'Add',
+    howMany: 'How many do you have?',
+    youHave: (n: number) => `You have ${n} now. How many more?`,
+    added: (n: number, name: string) => `Added ${n} × ${name} ✓`,
     shelves: 'Shelves',
     list: 'List',
     all: 'Lahat',
@@ -552,7 +557,6 @@ export const S = {
     remove: 'Remove',
     removeAsk: (name: string) => `Remove “${name}” from your Pantry?`,
     name: 'Item name',
-    save: 'Add item',
   },
 
   nav: {

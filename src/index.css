@@ -799,3 +799,4 @@ th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--lin
 .count-row button:disabled { opacity: .35; }
 .count-row strong { min-width: 64px; text-align: center; font-size: 2.4rem; font-variant-numeric: tabular-nums; }
 .pantry-select { width: 100%; min-height: 48px; font-size: 1rem; border: 2px solid var(--line); border-radius: var(--radius); background: var(--card); padding: 0 10px; }
+.pantry-notice { margin: 0; padding: 10px 14px; border-radius: var(--radius); background: var(--teal); color: var(--navy); font-weight: 700; text-align: center; }
