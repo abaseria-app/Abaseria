@@ -16,18 +16,24 @@ interface Props {
   onFinish: () => void;
   onHome: () => void;
   onCancelled: () => void;
+  /** Opened from Home's Scan item or Type it: start on that step. */
+  startCapture?: 'tag' | 'typed' | null;
+  onStartUsed?: () => void;
 }
 
-export function Shopping({ tripId, onFinish, onHome, onCancelled }: Props) {
+export function Shopping({ tripId, onFinish, onHome, onCancelled, startCapture, onStartUsed }: Props) {
   const trip = useLiveQuery(() => db.trips.get(tripId), [tripId]);
   const branch = useLiveQuery(
     () => (trip?.branchUuid ? db.branches.where('uuid').equals(trip.branchUuid).first() : undefined),
     [trip?.branchUuid],
   );
   const items = useLiveQuery(() => db.items.where('tripId').equals(tripId).toArray(), [tripId]) ?? [];
-  const [capture, setCapture] = useState<null | 'tag' | 'typed' | 'search'>(null);
+  const [capture, setCapture] = useState<null | 'tag' | 'typed' | 'search'>(startCapture ?? null);
   /** What was in the search box when the shopper chose to type the item in instead. */
   const [typedName, setTypedName] = useState('');
+  useEffect(() => {
+    if (startCapture) onStartUsed?.();
+  }, [startCapture, onStartUsed]);
   const [editing, setEditing] = useState<Item | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
   const [undo, setUndo] = useState<Item | null>(null);
@@ -125,6 +131,7 @@ export function Shopping({ tripId, onFinish, onHome, onCancelled }: Props) {
 
   async function cancelTrip() {
     await db.trips.update(tripId, { cancelledAt: new Date().toISOString() });
+    await db.tripReceipts.delete(tripId);
     await logEvent('trip_cancelled', tripId, { items: live.length, total });
     await setSetting('activeTripId', '');
     onCancelled();

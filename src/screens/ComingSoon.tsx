@@ -1,5 +1,5 @@
 import { S } from '../strings';
-import { BottomNav } from '../components/BottomNav';
+import { BottomNav, type MoreActions } from '../components/BottomNav';
 import { TopBannerSlot } from '../components/AdSlot';
 
 export type SoonFeature = 'community';
@@ -9,12 +9,11 @@ interface Props {
   onExplore: () => void;
   onCart: () => void;
   onScan: () => void;
-  onCommunity: () => void;
-  onProfile: () => void;
+  more: MoreActions;
 }
 
 /** A bottom-bar tab that isn't built yet: the space is reserved, with a coming-soon cover over it. */
-export function ComingSoon({ feature, onExplore, onCart, onScan, onCommunity, onProfile }: Props) {
+export function ComingSoon({ feature, onExplore, onCart, onScan, more }: Props) {
   return (
     <main className="screen explore with-nav">
       <TopBannerSlot />
@@ -38,7 +37,7 @@ export function ComingSoon({ feature, onExplore, onCart, onScan, onCommunity, on
           </div>
         </section>
       </div>
-      <BottomNav current={feature} onExplore={onExplore} onCart={onCart} onScan={onScan} onCommunity={onCommunity} onProfile={onProfile} />
+      <BottomNav current="more" onExplore={onExplore} onCart={onCart} {...more} />
     </main>
   );
 }

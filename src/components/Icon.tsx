@@ -1,6 +1,8 @@
 // Line icons for the Explore screen and the bottom bar, drawn on a 24 × 24 grid in the text color.
 
 const PATHS = {
+  home: 'M3 11l9-7 9 7 M5 10v10h14V10',
+  more: 'M4 6h16 M4 12h16 M4 18h16',
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13z M15.5 15.5 21 21',
   cart: 'M3 4h2l2.5 11h11L21 7H6.4 M9 20h.01 M18 20h.01',
   scan: 'M3 7V4h3 M18 4h3v3 M21 17v3h-3 M6 20H3v-3 M7 8v8 M10 8v8 M13 8v8 M17 8v8',

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSetting, requestPersistentStorage, setSetting } from './lib/db';
 import { warmOcr } from './lib/ocr';
 import { sharePending, startSharing } from './lib/sync';
@@ -7,6 +7,7 @@ import { Home } from './screens/Home';
 import { StartTrip } from './screens/StartTrip';
 import { Shopping } from './screens/Shopping';
 import { Cashier } from './screens/Cashier';
+import { purgeOldReceipts } from './lib/tripReceipts';
 import { Settings } from './screens/Settings';
 import { Feedback } from './screens/Feedback';
 import { OcrCheck } from './screens/OcrCheck';
@@ -17,6 +18,7 @@ import { RecipeDetail } from './screens/Recipes';
 import { ShoppingListScreen } from './screens/ShoppingList';
 import { ComingSoon, type SoonFeature } from './screens/ComingSoon';
 import { Profile } from './screens/Profile';
+import { Pantry } from './screens/Pantry';
 import { QuestionFlow } from './components/QuestionFlow';
 import { markShown, recordVisit, type QuestionSet } from './lib/visits';
 import type { CategoryId } from './lib/categories';
@@ -25,7 +27,7 @@ import { NoticeBanner } from './components/NoticeBanner';
 import { dismissNotice, loadNotices, type Notice } from './lib/notices';
 import { LOGIN_REQUIRED, initAuth, onAccountChange, readReturn, savedAccount, type Account } from './lib/auth';
 
-type Route = 'loading' | 'login' | 'explore' | 'home' | 'start' | 'shop' | 'cashier' | 'settings' | 'ocrcheck' | 'results' | 'search' | 'soon' | 'profile' | 'recipe' | 'list' | 'feedback';
+type Route = 'loading' | 'login' | 'explore' | 'home' | 'start' | 'shop' | 'cashier' | 'settings' | 'ocrcheck' | 'results' | 'search' | 'soon' | 'profile' | 'recipe' | 'list' | 'feedback' | 'pantry';
 /** Screens a back button can return to. */
 type Base = 'explore' | 'home';
 
@@ -45,15 +47,25 @@ export default function App() {
   const [back, setBack] = useState<Base>('explore');
   const [searchCategory, setSearchCategory] = useState<CategoryId | null>(null);
   const [soon, setSoon] = useState<SoonFeature>('community');
+  // Home's Scan item / Type it: which step the trip screen opens on. Used once.
+  const [startCapture, setStartCapture] = useState<'tag' | 'typed' | null>(null);
+  // Send feedback is reached from More and from Settings; Back returns to whichever it was.
+  const [feedbackBack, setFeedbackBack] = useState<'explore' | 'settings'>('settings');
   const [notices, setNotices] = useState<Notice[]>([]);
   // The recipe open on the recipe screen, and which Explore tab to come back to.
   const [recipeSlug, setRecipeSlug] = useState<string | null>(null);
   const [exploreTab, setExploreTab] = useState<ExploreTab>('products');
+  const [exploreVisit, setExploreVisit] = useState(0);
   // Where the shopping list's Back goes: Explore, the recipe it was opened from, or Search.
   const [listBack, setListBack] = useState<'explore' | 'recipe' | 'search'>('explore');
   // Profile questions due on this visit (2nd: about you, 3rd: household). Counted when the app comes to the front.
   const [due, setDue] = useState<{ id: string; set: QuestionSet | null } | null>(null);
   const accountId = account?.id;
+  // Receipt photos older than 90 days are deleted each time the app opens.
+  useEffect(() => {
+    purgeOldReceipts().catch(() => {});
+  }, []);
+  const clearStartCapture = useCallback(() => setStartCapture(null), []);
   // Bumped when the visit popups close, so the Profile tab underneath shows the new answers.
   const [profileVersion, setProfileVersion] = useState(0);
 
@@ -137,12 +149,38 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  /** Scan in the bottom bar: back into the trip in progress, or start one. */
+  /** Back into the trip in progress, or start one. */
   function scan(from: Base) {
     if (tripId) return setRoute('shop');
     setBack(from);
     setRoute('start');
   }
+  /** Home's two buttons: into the trip (starting one first if needed), on the camera or on typing. */
+  function addItem(how: 'tag' | 'typed') {
+    setStartCapture(how);
+    scan('explore');
+  }
+  function openExplore(tab: ExploreTab) {
+    setStartCapture(null);
+    setExploreTab(tab);
+    setExploreVisit((n) => n + 1);
+    setRoute('explore');
+  }
+  function openCart() {
+    setRoute('home');
+  }
+  /** What the More menu opens, from any screen with the bottom bar. */
+  const moreActions = {
+    onRecipes: () => openExplore('recipes'),
+    onBudget: () => openExplore('budget'),
+    onPantry: () => setRoute('pantry'),
+    onProfile: () => setRoute('profile'),
+    onCommunity: () => openSoon('community'),
+    onFeedback: () => {
+      setFeedbackBack('explore');
+      setRoute('feedback');
+    },
+  };
   function search(from: Base, category?: CategoryId) {
     setBack(from);
     setSearchCategory(category ?? null);
@@ -194,7 +232,7 @@ export default function App() {
       case 'explore':
         return (
           <Explore
-            key={exploreTab}
+            key={`${exploreTab}-${exploreVisit}`}
             initialTab={exploreTab}
             onRecipe={(slug) => {
               setRecipeSlug(slug);
@@ -202,44 +240,34 @@ export default function App() {
               setRoute('recipe');
             }}
             onList={() => {
+              setExploreTab('products');
               setListBack('explore');
               setRoute('list');
             }}
             activeTripId={tripId}
-            onScan={() => scan('explore')}
-            onSearch={(category) => search('explore', category)}
-            onCart={() => setRoute('home')}
-            onCommunity={() => openSoon('community')}
-            onProfile={() => setRoute('profile')}
+            onScan={() => addItem('tag')}
+            onType={() => addItem('typed')}
+            onSearch={() => {
+              setExploreTab('products');
+              search('explore');
+            }}
+            onCart={openCart}
+            onTrip={() => setRoute('shop')}
+            more={{ onPantry: moreActions.onPantry, onProfile: moreActions.onProfile, onCommunity: moreActions.onCommunity, onFeedback: moreActions.onFeedback }}
           />
         );
       case 'soon':
-        return (
-          <ComingSoon
-            key={soon}
-            feature={soon}
-            onExplore={() => {
-              setExploreTab('products');
-              setRoute('explore');
-            }}
-            onCart={() => setRoute('home')}
-            onScan={() => scan('explore')}
-            onCommunity={() => openSoon('community')}
-            onProfile={() => setRoute('profile')}
-          />
-        );
+        return <ComingSoon key={soon} feature={soon} onExplore={() => openExplore('products')} onCart={openCart} onScan={() => scan('explore')} more={moreActions} />;
+      case 'pantry':
+        return <Pantry onExplore={() => openExplore('products')} onCart={openCart} more={moreActions} />;
       case 'profile':
         return (
           <Profile
             key={profileVersion}
             account={account}
-            onExplore={() => {
-              setExploreTab('products');
-              setRoute('explore');
-            }}
-            onCart={() => setRoute('home')}
-            onScan={() => scan('explore')}
-            onCommunity={() => openSoon('community')}
+            onExplore={() => openExplore('products')}
+            onCart={openCart}
+            more={moreActions}
             onSettings={() => setRoute('settings')}
           />
         );
@@ -252,19 +280,18 @@ export default function App() {
             onContinue={() => setRoute('shop')}
             onSettings={() => setRoute('settings')}
             onSearch={() => search('home')}
-            onExplore={() => {
-              setExploreTab('products');
-              setRoute('explore');
-            }}
-            onCommunity={() => openSoon('community')}
-            onProfile={() => setRoute('profile')}
+            onExplore={() => openExplore('products')}
+            more={moreActions}
           />
         );
       case 'start':
         return (
           <StartTrip
             testMode={testMode}
-            onBack={() => setRoute(back)}
+            onBack={() => {
+              setStartCapture(null);
+              setRoute(back);
+            }}
             onStarted={async (id) => {
               await setSetting('activeTripId', String(id));
               setTripId(id);
@@ -276,9 +303,17 @@ export default function App() {
         return (
           <Shopping
             tripId={tripId!}
-            onFinish={() => setRoute('cashier')}
-            onHome={() => setRoute('home')}
+            startCapture={startCapture}
+            onStartUsed={clearStartCapture}
+            onFinish={() => {
+              setStartCapture(null);
+              setRoute('cashier');
+            }}
+            onHome={() => {
+              openExplore('products');
+            }}
             onCancelled={() => {
+              setStartCapture(null);
               setTripId(null);
               setToast(S.shop.cancelled);
               setRoute('home');
@@ -310,12 +345,15 @@ export default function App() {
             }}
             onOcrCheck={() => setRoute('ocrcheck')}
             onResults={() => setRoute('results')}
-            onFeedback={() => setRoute('feedback')}
+            onFeedback={() => {
+              setFeedbackBack('settings');
+              setRoute('feedback');
+            }}
             onBack={() => setRoute('home')}
           />
         );
       case 'feedback':
-        return <Feedback onBack={() => setRoute('settings')} />;
+        return <Feedback onBack={() => setRoute(feedbackBack)} />;
       case 'ocrcheck':
         return <OcrCheck onBack={() => setRoute('settings')} />;
       case 'results':

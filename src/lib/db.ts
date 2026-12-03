@@ -62,6 +62,10 @@ export interface Trip {
   receiptMatched: boolean | null;
   receiptTotalCentavos: number | null;
   receiptItemCount: number | null;
+  /** The shopper's answer to "Add all items to your Pantry?" at the end of the trip. Pantry reads it once it's built. */
+  pantryAdd?: boolean | null;
+  /** When this trip's items were counted into the Pantry, so they're never counted twice. */
+  pantryAddedAt?: string | null;
   /** When this trip's prices were shared (or the trip was looked at and had nothing to share). */
   sharedAt?: string | null;
 }
@@ -122,6 +126,33 @@ export interface Item {
 /** 'single' one item; 'multipack' several of the same under one barcode; 'bundle' different items under one barcode. */
 export type ProductKind = 'single' | 'multipack' | 'bundle';
 
+/** A photo of a trip's register receipt. Kept on the phone only, and deleted after 90 days (tripReceipts.ts). */
+export interface TripReceipt {
+  tripId: number;
+  blob: Blob;
+  takenAt: string;
+}
+
+/** One product in the home pantry. Kept on the phone only. */
+export interface PantryItem {
+  id?: number;
+  /** Same product (barcode) or, without one, same name. */
+  key: string;
+  barcode: string | null;
+  name: string;
+  category: CategoryId;
+  /** A small picture kept on the phone, or the shared image's web address. */
+  image: string | null;
+  count: number;
+  lastBoughtAt: string | null;
+  store: string | null;
+  priceCentavos: number | null;
+  /** True: judged by how full the open one is (soy sauce, rice). False: counted in pieces. Unset: guessed from the name. */
+  byLevel?: boolean;
+  /** How full the open one is, for byLevel items. */
+  fill?: 'marami' | 'konti' | 'ubos';
+}
+
 export interface AppEvent {
   id?: number;
   tripId: number | null;
@@ -163,6 +194,8 @@ class AbaseriaDB extends Dexie {
   budgetPhotos!: Table<BudgetPhoto, number>;
   shoppingLists!: Table<ShoppingList, number>;
   listItems!: Table<ListItem, number>;
+  tripReceipts!: Table<TripReceipt, number>;
+  pantry!: Table<PantryItem, number>;
 
   constructor() {
     super(DB_NAME);
@@ -217,6 +250,41 @@ class AbaseriaDB extends Dexie {
       budgetPhotos: '++id',
       shoppingLists: '++id, &uuid',
       listItems: '++id, listId',
+    });
+    // v6 (Dec 3, 2026): receipt photos for shopping trips. New table only.
+    this.version(6).stores({
+      trips: '++id, testerId, startedAt, endedAt, branchUuid',
+      items: '++id, tripId, label, createdAt, barcode',
+      events: '++id, tripId, type, createdAt',
+      settings: 'key',
+      branches: '++id, &uuid, chain',
+      budgetExpenses: '++id, date, billId',
+      budgetIncome: '++id, date',
+      budgetBills: '++id',
+      budgetGoals: '++id',
+      budgetMonths: 'month',
+      budgetPhotos: '++id',
+      shoppingLists: '++id, &uuid',
+      listItems: '++id, listId',
+      tripReceipts: 'tripId, takenAt',
+    });
+    // v7 (Dec 4, 2026): the Pantry. New table only.
+    this.version(7).stores({
+      trips: '++id, testerId, startedAt, endedAt, branchUuid',
+      items: '++id, tripId, label, createdAt, barcode',
+      events: '++id, tripId, type, createdAt',
+      settings: 'key',
+      branches: '++id, &uuid, chain',
+      budgetExpenses: '++id, date, billId',
+      budgetIncome: '++id, date',
+      budgetBills: '++id',
+      budgetGoals: '++id',
+      budgetMonths: 'month',
+      budgetPhotos: '++id',
+      shoppingLists: '++id, &uuid',
+      listItems: '++id, listId',
+      tripReceipts: 'tripId, takenAt',
+      pantry: '++id, &key',
     });
   }
 }

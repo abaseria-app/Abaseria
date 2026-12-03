@@ -359,7 +359,7 @@ th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--lin
 .bottom-nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
   height: calc(78px + env(safe-area-inset-bottom)); padding: 0 calc((100% - min(100%, 560px)) / 2) calc(8px + env(safe-area-inset-bottom));
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end;
   background: var(--card); border-top: 2px solid var(--line);
 }
 .nav-item { position: relative; background: none; border: 0; min-height: 56px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; color: var(--navy); font-size: 12px; font-weight: 700; }
@@ -736,3 +736,70 @@ th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--lin
 .settings .feedback-entry .btn.wide { margin-top: 8px; }
 
 .screen.search.has-toast { padding-bottom: 104px; }
+
+/* Home (screens/Explore.tsx, Dec 3): total, Scan item, search, shopping list. Everything else is under More. */
+.soon-header h1 { flex: 1; }
+.home-total { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; background: var(--teal); color: var(--navy); border: 0; border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow-card); font-weight: 600; }
+.home-total strong { font-size: clamp(2.8rem, 13vw, 3.8rem); line-height: 1.1; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.home-total.over { background: var(--red); color: var(--on-navy); }
+.home-total-label { font-size: .95rem; }
+.home-total-bar { display: block; height: 12px; border-radius: 999px; background: var(--navy); overflow: hidden; }
+.home-total-bar span { display: block; height: 12px; background: var(--yellow); }
+.snap-block { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 4px 0; }
+.snap-circle { width: 190px; height: 190px; flex: none; border-radius: 999px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: var(--lilac); border: 3px solid var(--purple); color: var(--purple); font-size: 1.7rem; font-weight: 800; box-shadow: var(--shadow-card); }
+.snap-circle:active { transform: scale(0.97); }
+.home-type { width: 100%; min-height: var(--tap); }
+.more-sheet { position: fixed; inset: 0 0 calc(78px + env(safe-area-inset-bottom)) 0; z-index: 45; overflow-y: auto; background: var(--bg); padding: 16px; }
+.more-list { max-width: 528px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.more-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.more-top h2 { margin: 0; font-size: 1.4rem; }
+.more-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 60px; padding: 0 18px; text-align: left; font-size: 1.15rem; font-weight: 700; background: var(--card); border: 2px solid var(--line); border-radius: var(--radius); }
+.search-cats { margin: 4px 0 8px; }
+
+/* End-of-trip receipt photo, and a past trip's detail (Dec 3). */
+.flow-option input { display: none; }
+.receipt-shot { display: block; max-width: 100%; max-height: 32vh; margin: 0 auto; border-radius: 12px; object-fit: contain; }
+.receipt-shot.full { max-height: none; }
+.flow-body > * { flex: none; }
+
+/* Pantry shelves (screens/Pantry.tsx, Dec 4). */
+.pantry .soon-header { justify-content: space-between; padding: 10px 14px; }
+.pantry-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.shelf { flex: none; background: #fbf3e4; border-radius: var(--radius); overflow: hidden; }
+.shelf-title { width: 100%; min-height: var(--tap); display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 14px; border: 0; background: #f1dfc3; color: #5a3d20; font-size: 1rem; font-weight: 800; }
+.shelf-row { display: flex; overflow-x: auto; }
+.shelf-row .can { flex: 0 0 33.34%; }
+.shelf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 10px; background: #fbf3e4; border-radius: var(--radius); overflow: hidden; }
+.shelf-grid:empty { display: none; }
+.can { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 0; border: 0; background: none; color: var(--navy); }
+.can-photo { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 96px; }
+.can-photo img { max-width: 92%; max-height: 96px; object-fit: contain; mix-blend-mode: multiply; }
+.can-photo.out { opacity: .35; }
+.can-blank { display: flex; align-items: center; justify-content: center; width: 62%; height: 84px; border-radius: 10px; border: 2px solid #5a3d20; }
+.can-blank span { font-size: 10px; font-weight: 700; background: #fff; color: var(--navy); border-radius: 3px; padding: 2px 3px; text-align: center; }
+.can-name { font-size: .8rem; font-weight: 700; line-height: 1.2; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; padding: 0 3px; min-height: 2.4em; }
+.can-board { width: 100%; display: flex; justify-content: center; background: #a8754a; border-top: 4px solid #7c5230; padding: 4px 0; }
+.level { font-size: .75rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.level.marami { background: var(--teal); color: var(--navy); }
+.level.konti { background: var(--yellow); color: var(--navy); }
+.level.ubos { background: var(--red); color: #fff; }
+.level.big { align-self: center; font-size: 1rem; padding: 6px 20px; }
+.pantry-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pantry-list button { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 68px; padding: 6px 10px; border-radius: var(--radius); border: 2px solid var(--line); background: var(--card); color: var(--navy); }
+.pantry-list .can-photo { width: 52px; height: 52px; flex: none; }
+.pantry-list .can-photo img, .pantry-list .can-blank { max-height: 52px; height: 52px; }
+.pantry-list .can-blank { width: 40px; }
+.pantry-list .can-blank span { display: none; }
+.pantry-list .can-name { flex: 1; min-height: 0; text-align: left; font-size: .95rem; }
+.sheet-photo .can-photo { height: 150px; }
+.sheet-photo .can-photo img { max-height: 150px; }
+.sheet-photo .can-blank { width: 100px; height: 130px; }
+.count-row { display: flex; align-items: center; justify-content: center; gap: 20px; }
+.count-row button { width: 72px; height: var(--tap); border-radius: var(--radius); border: 2px solid var(--navy); background: var(--card); color: var(--navy); font-size: 2rem; font-weight: 800; }
+.count-row button:disabled { opacity: .35; }
+.count-row strong { min-width: 64px; text-align: center; font-size: 2.4rem; font-variant-numeric: tabular-nums; }
+.pantry-select { width: 100%; min-height: 48px; font-size: 1rem; border: 2px solid var(--line); border-radius: var(--radius); background: var(--card); padding: 0 10px; }
+.pantry-notice { margin: 0; padding: 10px 14px; border-radius: var(--radius); background: var(--teal); color: var(--navy); font-weight: 700; text-align: center; }
+.pantry-value { margin: 0; text-align: center; font-weight: 800; font-size: .95rem; color: var(--navy); }
+.pantry-value small { font-weight: 600; opacity: .75; }
+.seg.fill { align-self: stretch; }
