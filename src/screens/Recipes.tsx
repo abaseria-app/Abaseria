@@ -517,6 +517,8 @@ function Videos({ recipe, playing, onPlay }: { recipe: Recipe; playing: boolean;
 /** One step at a time in large text. Keeps the screen on where the phone allows it. */
 function CookMode({ recipe, onClose }: { recipe: Recipe; onClose: () => void }) {
   const [i, setI] = useState(0);
+  // Clips load only after the first tap (prepaid data); then each step's clip plays by itself.
+  const [clips, setClips] = useState(false);
   useEffect(() => {
     const lock = navigator.wakeLock?.request('screen').catch(() => null);
     return () => {
@@ -535,7 +537,17 @@ function CookMode({ recipe, onClose }: { recipe: Recipe; onClose: () => void }) 
           <span key={k} className={k <= i ? 'on' : ''} />
         ))}
       </div>
-      <div className="cook-text" aria-live="polite">
+      {recipe.steps[i].video &&
+        (clips ? (
+          <video key={recipe.steps[i].video} className="cook-clip" src={`${import.meta.env.BASE_URL}${recipe.steps[i].video}`} autoPlay loop muted playsInline controls />
+        ) : (
+          <button className="cook-clip" onClick={() => setClips(true)}>
+            <Icon name="play" size={40} />
+            <span>{S.recipes.watchStep}</span>
+            <small>{S.recipes.videoData}</small>
+          </button>
+        ))}
+      <div className={recipe.steps[i].video ? 'cook-text with-clip' : 'cook-text'} aria-live="polite">
         <p>{recipe.steps[i].en}</p>
       </div>
       <div className="cook-buttons">

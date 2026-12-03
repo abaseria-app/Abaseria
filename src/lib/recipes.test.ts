@@ -13,7 +13,7 @@ import {
   type Recipe,
   type RecipeLine,
 } from './recipes';
-import { videoLinks } from './recipes';
+import { stepClip, videoLinks } from './recipes';
 import type { CatalogItem, PricePoint } from './search';
 
 const TODAY = '2026-11-18';
@@ -282,5 +282,12 @@ describe('video links', () => {
       youtube: { own: true, url: 'https://www.youtube.com/watch?v=abcdefghijk' },
       tiktok: { own: true, url: 'https://www.tiktok.com/@a/video/1' },
     });
+  });
+});
+
+describe('step clips', () => {
+  it('accepts only clip files of our own', () => {
+    expect(stepClip('clips/chicken-adobo-1.mp4')).toBe('clips/chicken-adobo-1.mp4');
+    for (const bad of ['https://example.com/a.mp4', 'clips/../a.mp4', '', 3]) expect(stepClip(bad)).toBeUndefined();
   });
 });

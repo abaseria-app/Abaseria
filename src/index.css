@@ -842,3 +842,7 @@ th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--lin
 .cook-text { flex: 1; min-height: 0; overflow: auto; display: flex; }
 .cook-text p { margin: auto 0; font-size: 1.75rem; line-height: 1.35; font-weight: 700; }
 .cook-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cook-clip { flex: none; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 16px; background: #151515; color: #fff; object-fit: cover; }
+button.cook-clip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: inherit; font-weight: 800; }
+button.cook-clip small { font-weight: 400; opacity: .75; }
+.cook-text.with-clip p { margin: 0; font-size: 1.4rem; }
