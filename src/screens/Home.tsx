@@ -7,6 +7,7 @@ import { PERIODS, rangeFor, summarize, type Period } from '../lib/periods';
 import { categoryBreakdown, type Breakdown, type SliceId } from '../lib/breakdown';
 import { CATEGORY_BY_ID } from '../lib/categories';
 import type { Item } from '../lib/db';
+import { TripDetail } from '../components/TripDetail';
 import { BottomNav, type MoreActions } from '../components/BottomNav';
 
 interface Props {
@@ -24,6 +25,7 @@ const dateFmt = new Intl.DateTimeFormat('en-PH', { weekday: 'short', month: 'sho
 
 export function Home({ activeTripId, toast, onStart, onContinue, onSettings, onSearch, onExplore, more }: Props) {
   const [period, setPeriod] = useState<Period>('week');
+  const [openTrip, setOpenTrip] = useState<number | null>(null);
   const trips = useLiveQuery(() => db.trips.toArray(), []) ?? [];
   const items = useLiveQuery(() => db.items.toArray(), []) ?? [];
 
@@ -162,14 +164,17 @@ export function Home({ activeTripId, toast, onStart, onContinue, onSettings, onS
         <ul className="trip-list">
           {inPeriod.slice(0, 20).map((t) => (
             <li key={t.id}>
-              <span>
-                <strong>{t.store}</strong>
-                <small>
-                  {dateFmt.format(new Date(t.startedAt))} · {S.shop.items(t.itemCount)}
-                  {t.fromReceipt ? ` · ${S.home.receipt}` : ''}
-                </small>
-              </span>
-              <strong>{formatPeso(t.spentCentavos)}</strong>
+              <button className="budget-row" onClick={() => setOpenTrip(t.id)}>
+                <span className="budget-row-text">
+                  <strong>{t.store}</strong>
+                  <small>
+                    {dateFmt.format(new Date(t.startedAt))} · {S.shop.items(t.itemCount)}
+                    {t.fromReceipt ? ` · ${S.home.receipt}` : ''}
+                  </small>
+                </span>
+                <strong>{formatPeso(t.spentCentavos)}</strong>
+                <span aria-hidden="true">›</span>
+              </button>
             </li>
           ))}
         </ul>
@@ -181,6 +186,7 @@ export function Home({ activeTripId, toast, onStart, onContinue, onSettings, onS
           {active ? S.home.continueTrip : S.home.startShopping}
         </button>
       </div>
+      {openTrip != null && <TripDetail tripId={openTrip} onClose={() => setOpenTrip(null)} />}
       <BottomNav current="cart" onExplore={onExplore} onCart={() => window.scrollTo({ top: 0 })} {...more} />
     </main>
   );

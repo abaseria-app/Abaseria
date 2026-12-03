@@ -7,6 +7,7 @@ import { Home } from './screens/Home';
 import { StartTrip } from './screens/StartTrip';
 import { Shopping } from './screens/Shopping';
 import { Cashier } from './screens/Cashier';
+import { purgeOldReceipts } from './lib/tripReceipts';
 import { Settings } from './screens/Settings';
 import { Feedback } from './screens/Feedback';
 import { OcrCheck } from './screens/OcrCheck';
@@ -59,6 +60,10 @@ export default function App() {
   // Profile questions due on this visit (2nd: about you, 3rd: household). Counted when the app comes to the front.
   const [due, setDue] = useState<{ id: string; set: QuestionSet | null } | null>(null);
   const accountId = account?.id;
+  // Receipt photos older than 90 days are deleted each time the app opens.
+  useEffect(() => {
+    purgeOldReceipts().catch(() => {});
+  }, []);
   const clearStartCapture = useCallback(() => setStartCapture(null), []);
   // Bumped when the visit popups close, so the Profile tab underneath shows the new answers.
   const [profileVersion, setProfileVersion] = useState(0);

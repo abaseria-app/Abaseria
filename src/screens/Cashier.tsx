@@ -5,6 +5,7 @@ import { db, setSetting } from '../lib/db';
 import { formatPeso, parsePesoInput } from '../lib/money';
 import { logEvent } from '../lib/events';
 import { coveragePct } from '../lib/export';
+import { EndTripQuestions } from '../components/EndTripQuestions';
 
 interface Props {
   tripId: number;
@@ -21,11 +22,12 @@ export function Cashier({ tripId, testMode, onBack, onEnded }: Props) {
   const [matched, setMatched] = useState<boolean | null>(null);
   const [receiptTotal, setReceiptTotal] = useState('');
   const [receiptItems, setReceiptItems] = useState('');
+  const [asking, setAsking] = useState(false);
 
   const receiptCentavos = parsePesoInput(receiptTotal);
   const diff = matched === false && receiptCentavos != null ? receiptCentavos - total : null;
 
-  async function end() {
+  async function end(pantryAdd: boolean | null) {
     const count = receiptItems.trim() ? Number(receiptItems) : null;
     const endedAt = new Date().toISOString();
     await db.trips.update(tripId, {
@@ -33,6 +35,7 @@ export function Cashier({ tripId, testMode, onBack, onEnded }: Props) {
       receiptMatched: matched,
       receiptTotalCentavos: matched ? total : receiptCentavos,
       receiptItemCount: count,
+      pantryAdd,
     });
     await logEvent('receipt_check', tripId, {
       matched,
@@ -87,8 +90,9 @@ export function Cashier({ tripId, testMode, onBack, onEnded }: Props) {
       )}
 
       <div className="bottom">
-        <button className="btn primary huge" onClick={end}>{S.cashier.endTrip}</button>
+        <button className="btn primary huge" onClick={() => setAsking(true)}>{S.cashier.endTrip}</button>
       </div>
+      {asking && <EndTripQuestions tripId={tripId} itemCount={items.length} onClose={() => setAsking(false)} onDone={(p) => void end(p)} />}
     </main>
   );
 }
