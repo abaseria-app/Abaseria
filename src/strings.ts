@@ -760,6 +760,7 @@ export const S = {
     addWeek: 'Add to this week’s grocery',
     onWeek: 'On this week’s grocery ✓ Open list',
     startCooking: 'Start cooking',
+    watchStep: 'Watch this step',
     watch: (site: string) => `Watch on ${site}`,
     find: (site: string) => `Find on ${site}`,
     closeVideo: 'Close video',

@@ -99,7 +99,8 @@ export interface Recipe {
   /** Web address of the full picture, and of the list thumbnail (falls back to the full one). */
   image: string | null;
   thumb: string | null;
-  steps: Array<{ en: string; tl?: string }>;
+  /** `video`: a short clip of this step, a file under public/clips. */
+  steps: Array<{ en: string; tl?: string; video?: string }>;
   tipsEn: string | null;
   nutrition: Nutrition | null;
   nutritionSource: 'fnri' | 'estimated' | null;
@@ -474,7 +475,7 @@ export function buildBook(recipes: RecipeRow[], ingredients: IngredientRow[], im
     .map((r) => {
       const steps = Array.isArray(r.steps)
         ? (r.steps as unknown[]).flatMap((s) =>
-            typeof s === 'string' ? [{ en: s }] : s && typeof (s as { en?: unknown }).en === 'string' ? [s as { en: string; tl?: string }] : [],
+            typeof s === 'string' ? [{ en: s }] : s && typeof (s as { en?: unknown }).en === 'string' ? [{ ...(s as { en: string; tl?: string }), video: stepClip((s as { video?: unknown }).video) }] : [],
           )
         : [];
       const nutrition = r.nutrition && typeof r.nutrition === 'object' && !Array.isArray(r.nutrition) ? (r.nutrition as Nutrition) : null;
@@ -521,6 +522,11 @@ export function buildBook(recipes: RecipeRow[], ingredients: IngredientRow[], im
 
 // ---------------------------------------------------------------------------------------------------------
 // Loading and saving
+
+/** Only our own clip files play in cooking mode. */
+export function stepClip(v: unknown): string | undefined {
+  return typeof v === 'string' && /^clips\/[a-z0-9-]+\.mp4$/.test(v) ? v : undefined;
+}
 
 /** The video links under a recipe: its own when it has one, otherwise a search for the dish. */
 export function videoLinks(r: Pick<Recipe, 'titleEn' | 'titleTl' | 'youtubeId' | 'tiktokUrl'>) {
