@@ -147,6 +147,10 @@ export interface PantryItem {
   lastBoughtAt: string | null;
   store: string | null;
   priceCentavos: number | null;
+  /** True: judged by how full the open one is (soy sauce, rice). False: counted in pieces. Unset: guessed from the name. */
+  byLevel?: boolean;
+  /** How full the open one is, for byLevel items. */
+  fill?: 'marami' | 'konti' | 'ubos';
 }
 
 export interface AppEvent {
