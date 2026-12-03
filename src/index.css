@@ -745,10 +745,10 @@ th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--lin
 .home-total-label { font-size: .95rem; }
 .home-total-bar { display: block; height: 12px; border-radius: 999px; background: var(--navy); overflow: hidden; }
 .home-total-bar span { display: block; height: 12px; background: var(--yellow); }
-.scan-pair { display: flex; gap: 10px; }
-.scan-pair .btn { min-height: 96px; }
-.scan-pair .snap { gap: 10px; font-size: 1.35rem; }
-.explore-body .scan-pair + .search-open { box-shadow: var(--shadow-card); }
+.snap-block { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 4px 0; }
+.snap-circle { width: 190px; height: 190px; flex: none; border-radius: 999px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: var(--lilac); border: 3px solid var(--purple); color: var(--purple); font-size: 1.7rem; font-weight: 800; box-shadow: var(--shadow-card); }
+.snap-circle:active { transform: scale(0.97); }
+.home-type { width: 100%; min-height: var(--tap); }
 .more-sheet { position: fixed; inset: 0 0 calc(78px + env(safe-area-inset-bottom)) 0; z-index: 45; overflow-y: auto; background: var(--bg); padding: 16px; }
 .more-list { max-width: 528px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
 .more-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

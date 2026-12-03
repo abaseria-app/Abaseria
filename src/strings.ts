@@ -523,7 +523,7 @@ export const S = {
     over: (amt: string) => `${amt} over budget`,
     tripHint: 'Tap to continue your trip',
     spentHint: 'Tap to see your trips',
-    scan: 'Scan item',
+    scan: 'Snap item',
     type: 'Type it',
     back: '‹ Home',
   },
