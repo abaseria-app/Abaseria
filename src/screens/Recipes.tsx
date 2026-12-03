@@ -18,6 +18,7 @@ import {
   readSaved,
   toggleSaved,
   totalMinutes,
+  videoLinks,
   withSaved,
   writeSaved,
   type BookState,
@@ -35,7 +36,10 @@ import {
 } from '../lib/recipes';
 import { Icon } from '../components/Icon';
 import { MrecSlot } from '../components/AdSlot';
-import { addLines, ensureCurrentList, recipeLines } from '../lib/lists';
+import { addLines, currentList, ensureCurrentList, recipeLines } from '../lib/lists';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../lib/db';
+import { PendingPhoto } from '../components/PendingPhoto';
 
 // ---------------------------------------------------------------------------------------------------------
 // Data shared by the list and the recipe screen. Loaded once per app session; the list's retry reloads it.
@@ -117,11 +121,16 @@ export function RecipesPanel({ onOpen }: { onOpen: (slug: string) => void }) {
   }, [data.book, data.catalog, data.storeKey]);
   const buyCosts = useMemo(() => new Map([...costs].filter(([, c]) => c.show).map(([k, c]) => [k, c.buyCentavos])), [costs]);
   const list = useMemo(() => filterRecipes(data.book.recipes, filters, sort, buyCosts, savedSet), [data.book, filters, sort, buyCosts, savedSet]);
+  const [more, setMore] = useState(false);
   const set = <K extends keyof RecipeFilters>(k: K, v: RecipeFilters[K]) => setFilters((f) => ({ ...f, [k]: v }));
 
   const loading = data.state === 'loading' && !data.book.recipes.length;
   return (
     <section className="recipes" aria-label={S.explore.tabs.recipes}>
+      <div className="recipe-head">
+        <h2>{S.recipes.heading}</h2>
+        <p>{S.recipes.sub}</p>
+      </div>
       <div className="search-box recipe-search">
         <input type="search" enterKeyHint="search" autoComplete="off" placeholder={S.recipes.search} aria-label={S.recipes.search} value={filters.text} onChange={(e) => set('text', e.target.value)} />
         {filters.text && (
@@ -139,6 +148,10 @@ export function RecipesPanel({ onOpen }: { onOpen: (slug: string) => void }) {
         ))}
       </div>
 
+      <button className="link recipe-more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+        {S.recipes.filters} {more ? '▴' : '▾'}
+      </button>
+      {more && (
       <div className="recipe-filters">
         <Select label={S.recipes.meal} value={filters.meal ?? ''} onChange={(v) => set('meal', (v || null) as MealType | null)} options={[['', S.recipes.anyMeal], ...MEAL_TYPES.map((m) => [m, S.recipes.meals[m]] as [string, string])]} />
         <Select label={S.recipes.diet} value={filters.diet ?? ''} onChange={(v) => set('diet', (v || null) as Diet | null)} options={[['', S.recipes.anyDiet], ...DIETS.map((d) => [d, S.recipes.diets[d]] as [string, string])]} />
@@ -154,6 +167,7 @@ export function RecipesPanel({ onOpen }: { onOpen: (slug: string) => void }) {
           <Icon name="heart" size={18} /> {S.recipes.savedOnly}
         </button>
       </div>
+      )}
 
       <Status data={data} onRetry={retry} />
 
@@ -221,35 +235,35 @@ function RecipeImage({ recipe, thumb, className }: { recipe: Recipe; thumb?: boo
   const [src, setSrc] = useState(thumb ? (recipe.thumb ?? recipe.image) : recipe.image);
   if (!src)
     return (
-      <span className={`${className} blank`} aria-hidden="true">
-        <Icon name="recipes" size={thumb ? 30 : 44} stroke={1.6} />
-      </span>
+      <PendingPhoto
+        className={className}
+        fallback={
+          <span className={`${className} blank`} aria-hidden="true">
+            <Icon name="recipes" size={44} stroke={1.6} />
+          </span>
+        }
+      />
     );
   // A missing -thumb file falls back to the full picture, then to the blank tile.
   return <img className={className} src={src} alt="" loading="lazy" onError={() => setSrc(src === recipe.image || !recipe.image ? null : recipe.image)} />;
-}
-
-function CostLine({ cost }: { cost: RecipeCost | undefined }) {
-  if (!cost?.show) return <small className="recipe-cost soon">{S.recipes.priceSoon}</small>;
-  return (
-    <small className="recipe-cost">
-      <strong>{formatPeso(cost.cookCentavos)}</strong> {S.recipes.toCook} · <strong>{formatPeso(cost.buyCentavos)}</strong> {S.recipes.toBuy}
-    </small>
-  );
 }
 
 function RecipeCard({ recipe, cost, saved, onOpen, onSave }: { recipe: Recipe; cost: RecipeCost | undefined; saved: boolean; onOpen: () => void; onSave: () => void }) {
   return (
     <article className="recipe-card">
       <button className="recipe-card-main" onClick={onOpen}>
-        <RecipeImage recipe={recipe} thumb className="recipe-thumb" />
+        <RecipeImage recipe={recipe} className="recipe-photo" />
         <span className="recipe-card-text">
-          <strong>{recipe.titleEn}</strong>
-          {recipe.titleTl && <small className="recipe-tl">{recipe.titleTl}</small>}
+          <strong>{recipe.titleTl ?? recipe.titleEn}</strong>
           <small>
-            {S.recipes.minutes(totalMinutes(recipe))} · {S.recipes.serves(recipe.servings)}
+            {recipe.titleTl ? `${recipe.titleEn} · ` : ''}
+            {S.recipes.serves(recipe.servings)}
           </small>
-          <CostLine cost={cost} />
+          <span className="recipe-badges">
+            <span className="rbadge">{S.recipes.minutes(totalMinutes(recipe))}</span>
+            <span className="rbadge price">{cost?.show ? S.recipes.about(formatPeso(cost.buyCentavos)) : S.recipes.priceSoon}</span>
+            {(recipe.youtubeId || recipe.tiktokUrl) && <span className="rbadge video">▶ {S.recipes.hasVideo}</span>}
+          </span>
           {recipe.sponsor && <small className="promo-tag">{S.recipes.sponsoredBy(recipe.sponsor)}</small>}
         </span>
       </button>
@@ -280,6 +294,15 @@ export function RecipeDetail({ slug, onBack, onOpenList }: { slug: string; onBac
   const [toast, setToast] = useState<string | null>(null);
   const [listNote, setListNote] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [cooking, setCooking] = useState(false);
+  const title = recipe?.titleEn;
+  // Already on this week's grocery: any line from this recipe not ticked off yet.
+  const onList = useLiveQuery(async () => {
+    const list = await currentList();
+    if (!list || !title) return false;
+    return (await db.listItems.where('listId').equals(list.id!).toArray()).some((l) => !l.checkedAt && l.note?.includes(`${title}: `));
+  }, [title]);
   const stores = useMemo(() => storesIn(data.catalog), [data.catalog]);
 
   useEffect(() => {
@@ -340,27 +363,16 @@ export function RecipeDetail({ slug, onBack, onOpenList }: { slug: string; onBac
       </header>
       {toast && <p className="toast">{toast}</p>}
 
-      <Media recipe={recipe} />
+      <Media recipe={recipe} playing={playing} />
 
-      <h1 className="recipe-title">{recipe.titleEn}</h1>
-      {recipe.titleTl && <p className="recipe-tl">{recipe.titleTl}</p>}
+      <h1 className="recipe-title">{recipe.titleTl ?? recipe.titleEn}</h1>
+      <p className="recipe-meta">
+        {recipe.titleTl ? `${recipe.titleEn} · ` : ''}
+        {S.recipes.prep} {S.recipes.minutes(recipe.prepMin)} · {S.recipes.cook} {S.recipes.minutes(recipe.cookMin)}
+      </p>
       {recipe.sponsor && <p className="promo-tag">{S.recipes.sponsoredBy(recipe.sponsor)}</p>}
+      <Videos recipe={recipe} playing={playing} onPlay={() => setPlaying((p) => !p)} />
       {recipe.summaryEn && <p className="recipe-summary">{recipe.summaryEn}</p>}
-
-      <dl className="recipe-times">
-        <div>
-          <dt>{S.recipes.prep}</dt>
-          <dd>{S.recipes.minutes(recipe.prepMin)}</dd>
-        </div>
-        <div>
-          <dt>{S.recipes.cook}</dt>
-          <dd>{S.recipes.minutes(recipe.cookMin)}</dd>
-        </div>
-        <div>
-          <dt>{S.recipes.total}</dt>
-          <dd>{S.recipes.minutes(totalMinutes(recipe))}</dd>
-        </div>
-      </dl>
 
       <div className="recipe-controls">
         <div className="recipe-stepper" role="group" aria-label={S.recipes.servings}>
@@ -390,14 +402,14 @@ export function RecipeDetail({ slug, onBack, onOpenList }: { slug: string; onBac
         {cost.show ? (
           <>
             <div>
-              <span className="label">{S.recipes.costToCook}</span>
-              <strong>{formatPeso(cost.cookCentavos)}</strong>
-              <small>{S.recipes.costToCookHint}</small>
-            </div>
-            <div>
               <span className="label">{S.recipes.costToBuy}</span>
               <strong>{formatPeso(cost.buyCentavos)}</strong>
               <small>{S.recipes.costToBuyHint}</small>
+            </div>
+            <div>
+              <span className="label">{S.recipes.perServing}</span>
+              <strong>{formatPeso(Math.round(cost.cookCentavos / serves))}</strong>
+              <small>{S.recipes.cookWhole(formatPeso(cost.cookCentavos))}</small>
             </div>
             {cost.usesOtherStores && <p className="hint">{S.recipes.otherStores}</p>}
           </>
@@ -408,37 +420,6 @@ export function RecipeDetail({ slug, onBack, onOpenList }: { slug: string; onBac
           </div>
         )}
         <p className="hint">{S.recipes.coverage(pricedCount, counted.length)}</p>
-      </section>
-
-      <section className="recipe-to-list">
-        <button
-          className="btn primary wide"
-          disabled={adding}
-          onClick={async () => {
-            const lines = recipeLines(recipe, cost.lines, serves);
-            if (!lines.length) return setListNote(S.lists.fromRecipeNone);
-            setAdding(true);
-            try {
-              const list = await ensureCurrentList();
-              const r = await addLines(list.id!, lines);
-              setListNote(S.lists.fromRecipeDone(r.added, r.merged, list.name));
-            } finally {
-              setAdding(false);
-            }
-          }}
-        >
-          {S.lists.fromRecipe}
-        </button>
-        {listNote ? (
-          <p className="hint">
-            {listNote}{' '}
-            <button className="link" onClick={onOpenList}>
-              {S.lists.openList}
-            </button>
-          </p>
-        ) : (
-          <p className="hint">{S.lists.fromRecipeHint}</p>
-        )}
       </section>
 
       <nav className="recipe-tabs" role="tablist">
@@ -452,13 +433,46 @@ export function RecipeDetail({ slug, onBack, onOpenList }: { slug: string; onBac
       {tab === 'ingredients' && <Ingredients lines={cost.lines} onToggle={toggle} />}
       {tab === 'steps' && <Steps recipe={recipe} />}
       {tab === 'nutrition' && <NutritionFacts recipe={recipe} />}
+
+      <div className="recipe-bar">
+        {listNote && <p role="status">{listNote}</p>}
+        {onList ? (
+          <button className="btn primary wide" onClick={onOpenList}>
+            {S.recipes.onWeek}
+          </button>
+        ) : (
+          <button
+            className="btn primary wide"
+            disabled={adding || onList === undefined}
+            onClick={async () => {
+              const lines = recipeLines(recipe, cost.lines, serves);
+              if (!lines.length) return setListNote(S.lists.fromRecipeNone);
+              setAdding(true);
+              try {
+                const list = await ensureCurrentList();
+                const r = await addLines(list.id!, lines);
+                setListNote(S.lists.fromRecipeDone(r.added, r.merged, list.name));
+              } finally {
+                setAdding(false);
+              }
+            }}
+          >
+            {S.recipes.addWeek}
+          </button>
+        )}
+        {recipe.steps.length > 0 && (
+          <button className="btn secondary wide" onClick={() => setCooking(true)}>
+            {S.recipes.startCooking}
+          </button>
+        )}
+      </div>
+      {cooking && <CookMode recipe={recipe} onClose={() => setCooking(false)} />}
     </main>
   );
 }
 
-/** The picture, and the video only once tapped: nothing loads from YouTube until then (prepaid data). */
-function Media({ recipe }: { recipe: Recipe }) {
-  const [playing, setPlaying] = useState(false);
+/** The picture, or the YouTube video once asked for: nothing loads from YouTube until then (prepaid data). */
+function Media({ recipe, playing }: { recipe: Recipe; playing: boolean }) {
   if (recipe.youtubeId && playing) {
     return (
       <div className="recipe-media video">
@@ -474,15 +488,72 @@ function Media({ recipe }: { recipe: Recipe }) {
   return (
     <div className="recipe-media">
       <RecipeImage recipe={recipe} className="recipe-hero" />
-      {recipe.youtubeId && (
-        <button className="recipe-play" onClick={() => setPlaying(true)}>
-          <Icon name="play" size={28} />
-          <span>
-            {S.recipes.video}
-            <small>{S.recipes.videoNote}</small>
-          </span>
+    </div>
+  );
+}
+
+/** YouTube and TikTok. A recipe's own video when it has one; otherwise a search for the dish. */
+function Videos({ recipe, playing, onPlay }: { recipe: Recipe; playing: boolean; onPlay: () => void }) {
+  const v = videoLinks(recipe);
+  return (
+    <div className="recipe-videos">
+      {v.youtube.own ? (
+        <button className="vbtn yt" onClick={onPlay}>
+          {playing ? S.recipes.closeVideo : `▶ ${S.recipes.watch('YouTube')}`}
         </button>
+      ) : (
+        <a className="vbtn yt" href={v.youtube.url} target="_blank" rel="noopener noreferrer">
+          {S.recipes.find('YouTube')}
+        </a>
       )}
+      <a className="vbtn tt" href={v.tiktok.url} target="_blank" rel="noopener noreferrer">
+        {v.tiktok.own ? `▶ ${S.recipes.watch('TikTok')}` : S.recipes.find('TikTok')}
+      </a>
+      <small>{v.youtube.own || v.tiktok.own ? S.recipes.videoData : S.recipes.videoSearch}</small>
+    </div>
+  );
+}
+
+/** One step at a time in large text. Keeps the screen on where the phone allows it. */
+function CookMode({ recipe, onClose }: { recipe: Recipe; onClose: () => void }) {
+  const [i, setI] = useState(0);
+  // Clips load only after the first tap (prepaid data); then each step's clip plays by itself.
+  const [clips, setClips] = useState(false);
+  useEffect(() => {
+    const lock = navigator.wakeLock?.request('screen').catch(() => null);
+    return () => {
+      void lock?.then((l) => l?.release());
+    };
+  }, []);
+  const n = recipe.steps.length;
+  return (
+    <div className="cook-mode" role="dialog" aria-modal="true" aria-label={S.recipes.startCooking}>
+      <div className="cook-top">
+        <button className="link" onClick={onClose}>‹ {S.recipes.back}</button>
+        <strong>{S.recipes.stepOf(i + 1, n)}</strong>
+      </div>
+      <div className="cook-progress" aria-hidden="true">
+        {recipe.steps.map((_, k) => (
+          <span key={k} className={k <= i ? 'on' : ''} />
+        ))}
+      </div>
+      {recipe.steps[i].video &&
+        (clips ? (
+          <video key={recipe.steps[i].video} className="cook-clip" src={`${import.meta.env.BASE_URL}${recipe.steps[i].video}`} autoPlay loop muted playsInline controls />
+        ) : (
+          <button className="cook-clip" onClick={() => setClips(true)}>
+            <Icon name="play" size={40} />
+            <span>{S.recipes.watchStep}</span>
+            <small>{S.recipes.videoData}</small>
+          </button>
+        ))}
+      <div className={recipe.steps[i].video ? 'cook-text with-clip' : 'cook-text'} aria-live="polite">
+        <p>{recipe.steps[i].en}</p>
+      </div>
+      <div className="cook-buttons">
+        <button className="btn secondary big" disabled={i === 0} onClick={() => setI(i - 1)}>{S.recipes.previous}</button>
+        <button className="btn primary big" onClick={() => (i === n - 1 ? onClose() : setI(i + 1))}>{i === n - 1 ? S.recipes.done : S.recipes.next}</button>
+      </div>
     </div>
   );
 }

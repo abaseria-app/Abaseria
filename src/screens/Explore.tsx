@@ -152,7 +152,7 @@ function ListCard({ onOpen }: { onOpen: () => void }) {
     const list = (await db.shoppingLists.toArray()).find((l) => l.isCurrent);
     if (!list) return { name: null, left: 0, total: 0 };
     const lines = await db.listItems.where('listId').equals(list.id!).toArray();
-    return { name: list.name, left: lines.filter((l) => !l.checkedAt).length, total: lines.length };
+    return { name: list.name, left: lines.filter((l) => !l.checkedAt && !l.onStock).length, total: lines.filter((l) => !l.onStock).length };
   }, []);
   if (!info) return null;
   return (

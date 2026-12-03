@@ -543,5 +543,10 @@ await ok('20th message today still goes', 'authenticated', U3, fb('comment', 'Nu
 await refused('21st message today refused', 'authenticated', U3, fb('comment', 'Number twenty-one'));
 await ok('feedback rows go with the account (cascade)', 'postgres', null, `select confdeltype from pg_constraint where conrelid = 'public.feedback'::regclass and contype = 'f' and conkey = array[(select attnum from pg_attribute where attrelid = 'public.feedback'::regclass and attname = 'user_id')]`, (r) => r.rows[0]?.confdeltype === 'c');
 
+// 026: TikTok link per recipe.
+await ok('Admin adds a recipe with a TikTok link', 'authenticated', UA, `insert into public.recipes (slug, title_en, category, servings, tiktok_url) values ('tt-test', 'TT', 'chicken', 2, 'https://www.tiktok.com/@abaseria/video/1')`, (r) => (r.affectedRows ?? 0) === 1);
+await refused('a link that isn’t TikTok', 'authenticated', UA, `insert into public.recipes (slug, title_en, category, servings, tiktok_url) values ('tt-bad', 'TT', 'chicken', 2, 'https://example.com/x')`);
+await ok('logged-out phone may read the TikTok column', 'anon', null, `select tiktok_url from public.recipes limit 1`);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

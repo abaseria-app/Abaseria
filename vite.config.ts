@@ -59,6 +59,8 @@ export default defineConfig(({ mode }) => {
           // The live app doesn't need the DEV-stamped icons in its offline cache.
           globIgnores: [
             '**/tesseract-core-lstm.wasm.js',
+            // Cooking-step clips load when asked for, not at install.
+            'clips/**',
             '**/tesseract-core-simd-lstm.wasm.js',
             ...(live ? ['**/icons/dev-*'] : []),
           ],

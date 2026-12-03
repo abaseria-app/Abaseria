@@ -42,6 +42,8 @@ export interface ListItem {
   note: string | null;
   source: ListSource;
   checkedAt: string | null;
+  /** Set when there's still some at home, so it isn't bought this time. */
+  onStock?: string | null;
   createdAt: string;
 }
 
@@ -148,6 +150,8 @@ export function sortLines(lines: ListItem[]): ListItem[] {
 function merged(into: ListItem, add: ListItem): Partial<ListItem> {
   const notes = [into.note, add.note].filter(Boolean) as string[];
   const note = [...new Set(notes)].join('; ') || null;
+  // Needed again after being marked on stock: the new amount, not old plus new.
+  if (into.onStock) return { quantity: add.quantity, weightGrams: add.weightGrams, priority: add.priority, note: add.note ?? into.note, onStock: null };
   const weighed = into.weightGrams != null && add.weightGrams != null;
   return {
     quantity: weighed ? 1 : Math.min(MAX_QUANTITY, into.quantity + add.quantity),
@@ -223,6 +227,12 @@ export async function toggleLine(id: number): Promise<void> {
   if (line) await db.listItems.update(id, { checkedAt: line.checkedAt ? null : now() });
 }
 
+/** "On stock" and back. The line stays on the list, out of what's left to buy. */
+export async function toggleStock(id: number): Promise<void> {
+  const line = await db.listItems.get(id);
+  if (line) await db.listItems.update(id, { onStock: line.onStock ? null : now(), checkedAt: null });
+}
+
 export async function removeLine(id: number): Promise<void> {
   await db.listItems.delete(id);
 }
@@ -245,7 +255,7 @@ export function catalogLine(item: Pick<CatalogItem, 'name' | 'size' | 'barcode' 
 
 /** Packs of each product or name on a list that aren't ticked yet, by lineKey. Weighed lines count as 1. */
 export async function openQuantities(listId: number): Promise<Map<string, number>> {
-  const lines = (await db.listItems.where('listId').equals(listId).toArray()).filter((l) => !l.checkedAt);
+  const lines = (await db.listItems.where('listId').equals(listId).toArray()).filter((l) => !l.checkedAt && !l.onStock);
   return new Map(lines.map((l) => [lineKey(l), l.quantity]));
 }
 
@@ -268,13 +278,13 @@ export async function addToCurrent(n: NewLine): Promise<AddedToList | null> {
   const probe = toItem(list.id!, n, 0);
   if (!probe) return null;
   const before = (await db.listItems.where('listId').equals(list.id!).toArray()).find((l) => !l.checkedAt && lineKey(l) === lineKey(probe));
-  const snapshot = before ? { quantity: before.quantity, weightGrams: before.weightGrams, priority: before.priority, note: before.note } : null;
+  const snapshot = before ? { quantity: before.quantity, weightGrams: before.weightGrams, priority: before.priority, note: before.note, onStock: before.onStock ?? null } : null;
   await addLines(list.id!, [n]);
   const after = (await db.listItems.where('listId').equals(list.id!).toArray()).find((l) => !l.checkedAt && lineKey(l) === lineKey(probe));
   if (!after) return null;
   return {
     list,
-    merged: !!before,
+    merged: !!before && !before.onStock,
     quantity: after.quantity,
     undo: async () => {
       if (snapshot) await db.listItems.update(after.id!, snapshot);
