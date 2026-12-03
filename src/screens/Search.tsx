@@ -6,7 +6,8 @@ import { formatPeso, parsePesoInput } from '../lib/money';
 import { formatBarcode } from '../lib/barcode';
 import { CATEGORIES, CATEGORY_BY_ID, type CategoryId } from '../lib/categories';
 import { loadPhoneCatalog, loadSharedCatalog, mergeCatalogs, type SharedState } from '../lib/catalog';
-import { SHARING_ON } from '../lib/sync';
+import { CATALOG_ON } from '../lib/sync';
+import { PendingPhoto } from '../components/PendingPhoto';
 import { StorePrices } from '../components/StorePrices';
 import { priceText } from '../lib/priceText';
 import { addToCurrent, catalogLine, currentList, lineKey, openQuantities, type AddedToList } from '../lib/lists';
@@ -389,9 +390,11 @@ function ResultRow({ hit, hereKey, open, onToggle, today, listQty, onAddToList, 
           {item.image ? (
             <img className="item-thumb" src={item.image} alt="" loading="lazy" />
           ) : (
+            <PendingPhoto className="item-thumb" fallback={
             <span className="item-thumb blank" style={{ background: cat.color, color: cat.ink }} aria-hidden="true">
               {item.name.trim().charAt(0).toUpperCase() || '•'}
             </span>
+            } />
           )}
           <span className="item-name">
             {item.name}
@@ -438,7 +441,7 @@ function ResultRow({ hit, hereKey, open, onToggle, today, listQty, onAddToList, 
 }
 
 function SourceLine({ state, onRetry }: { state: { state: SharedState; error?: string } | null; onRetry: () => void }) {
-  if (!SHARING_ON || state?.state === 'off') return <>{S.search.sourcePhone}</>;
+  if (!CATALOG_ON || state?.state === 'off') return <>{S.search.sourcePhone}</>;
   if (!state) return <>{S.search.loading}</>;
   if (state.state === 'ok') return <>{S.search.sourceShared}</>;
   return (

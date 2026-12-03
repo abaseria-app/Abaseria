@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { PendingPhoto } from '../components/PendingPhoto';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { S } from '../strings';
 import { db, recentLabels, setSetting, storeName, type Item } from '../lib/db';
@@ -276,13 +277,15 @@ export function Shopping({ tripId, onFinish, onHome, onCancelled, startCapture, 
   );
 }
 
-/** The item's photo, or its first letter on the category color when there's no photo. */
+/** The item's photo, or the Photo Pending cat. Offline, its first letter on the category color. */
 function Thumb({ item }: { item: Item }) {
   if (item.thumb) return <img className="item-thumb" src={item.thumb} alt="" />;
   const cat = CATEGORY_BY_ID[categoryOf(item)];
   return (
-    <span className="item-thumb blank" style={{ background: cat.color, color: cat.ink }} aria-hidden="true">
-      {item.label.trim().charAt(0).toUpperCase() || '•'}
-    </span>
+    <PendingPhoto className="item-thumb" fallback={
+      <span className="item-thumb blank" style={{ background: cat.color, color: cat.ink }} aria-hidden="true">
+        {item.label.trim().charAt(0).toUpperCase() || '•'}
+      </span>
+    } />
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PendingPhoto } from '../components/PendingPhoto';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { S } from '../strings';
 import { db, type PantryItem } from '../lib/db';
@@ -229,9 +230,11 @@ function Photo({ item, src }: { item: Pick<PantryItem, 'name' | 'category' | 'co
       {src && broken !== src ? (
         <img src={src} alt="" loading="lazy" onError={() => setBroken(src)} />
       ) : (
+        <PendingPhoto fallback={
         <span className="can-blank" style={{ background: cat.color }}>
           <span>{T.photoSoon}</span>
         </span>
+        } />
       )}
     </span>
   );

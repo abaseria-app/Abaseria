@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { PendingPhoto } from '../components/PendingPhoto';
 import { S } from '../strings';
 import { GUIDE, guideToSourceRect, prepareImage, readTag, type OcrResult } from '../lib/ocr';
 import { ItemEditor, type ItemSubmit } from './ItemEditor';
@@ -7,7 +8,7 @@ import { formatBarcode, getDetector, scanFrame } from '../lib/barcode';
 import { db, recallBarcode, type CaptureMethod, type Item, type Recall } from '../lib/db';
 import { formatPeso } from '../lib/money';
 import { categoryOf, type CategoryId } from '../lib/categories';
-import { SHARING_ON, isPlaceholderName, productImage, sharedPrice, sharedProduct, type SharedProduct } from '../lib/sync';
+import { CATALOG_ON, isPlaceholderName, productImage, sharedPrice, sharedProduct, type SharedProduct } from '../lib/sync';
 import { loadStorePrices, lowestCurrent } from '../lib/catalog';
 import { dayOf, type PricePoint } from '../lib/search';
 import { priceText } from '../lib/priceText';
@@ -168,12 +169,12 @@ export function Capture({ tripId, branchUuid, startTyped, startName, recent, fal
       })
       .catch(() => undefined);
     // Asked right away, in parallel with the price lookup, so recognizing the product adds no wait.
-    const remote = SHARING_ON ? sharedProduct(code) : Promise.resolve(null);
+    const remote = CATALOG_ON ? sharedProduct(code) : Promise.resolve(null);
     loadImage(code, remote);
     let r = await recallBarcode(code, branchUuid);
     const local = r;
     logEvent('barcode_scanned', tripId, { kind: r ? (r.sameBranch ? 'known_here' : 'known_elsewhere') : 'new', ms });
-    if (!r?.sameBranch && SHARING_ON) {
+    if (!r?.sameBranch && CATALOG_ON) {
       // Not seen here by this phone: ask whether other shoppers have.
       setStep('lookup');
       const t0 = performance.now();
@@ -396,7 +397,7 @@ function ProductCard(p: { known: Known; barcode: string; image: string | null; n
   const { known, barcode, image, note, action } = p;
   return (
     <div className="product-card" role="status">
-      {image ? <img src={image} alt="" /> : <span className="product-card-blank" aria-hidden="true">{known.label.charAt(0).toUpperCase()}</span>}
+      {image ? <img src={image} alt="" /> : <PendingPhoto fallback={<span className="product-card-blank" aria-hidden="true">{known.label.charAt(0).toUpperCase()}</span>} />}
       <div>
         <strong>{known.label}</strong>
         <small className="item-code">{formatBarcode(barcode)}</small>
