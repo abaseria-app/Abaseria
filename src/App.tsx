@@ -49,8 +49,9 @@ export default function App() {
   const [soon, setSoon] = useState<SoonFeature>('community');
   // Home's Scan item / Type it: which step the trip screen opens on. Used once.
   const [startCapture, setStartCapture] = useState<'tag' | 'typed' | null>(null);
-  // Send feedback is reached from More and from Settings; Back returns to whichever it was.
-  const [feedbackBack, setFeedbackBack] = useState<'explore' | 'settings'>('settings');
+  // Send feedback is reached from More, Profile and Settings; Back returns to whichever it was.
+  const [settingsBack, setSettingsBack] = useState<'home' | 'profile'>('home');
+  const [feedbackBack, setFeedbackBack] = useState<'explore' | 'settings' | 'profile'>('settings');
   const [notices, setNotices] = useState<Notice[]>([]);
   // The recipe open on the recipe screen, and which Explore tab to come back to.
   const [recipeSlug, setRecipeSlug] = useState<string | null>(null);
@@ -268,7 +269,14 @@ export default function App() {
             onExplore={() => openExplore('products')}
             onCart={openCart}
             more={moreActions}
-            onSettings={() => setRoute('settings')}
+            onSettings={() => {
+              setSettingsBack('profile');
+              setRoute('settings');
+            }}
+            onFeedback={() => {
+              setFeedbackBack('profile');
+              setRoute('feedback');
+            }}
           />
         );
       case 'home':
@@ -278,7 +286,10 @@ export default function App() {
             toast={toast}
             onStart={() => scan('home')}
             onContinue={() => setRoute('shop')}
-            onSettings={() => setRoute('settings')}
+            onSettings={() => {
+              setSettingsBack('home');
+              setRoute('settings');
+            }}
             onSearch={() => search('home')}
             onExplore={() => openExplore('products')}
             more={moreActions}
@@ -349,7 +360,7 @@ export default function App() {
               setFeedbackBack('settings');
               setRoute('feedback');
             }}
-            onBack={() => setRoute('home')}
+            onBack={() => setRoute(settingsBack)}
           />
         );
       case 'feedback':
