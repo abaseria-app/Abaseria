@@ -13,6 +13,7 @@ export interface MoreActions {
   onCommunity: () => void;
   onLife: () => void;
   onGames: () => void;
+  onFamily: () => void;
   onFeedback: () => void;
 }
 
@@ -23,7 +24,7 @@ interface Props extends MoreActions {
 }
 
 /** The bar pinned to the bottom: Home, Cart and More. More opens everything else. */
-export function BottomNav({ current, onExplore, onCart, onRecipes, onBudget, onPantry, onProfile, onCommunity, onLife, onGames, onFeedback }: Props) {
+export function BottomNav({ current, onExplore, onCart, onRecipes, onBudget, onPantry, onProfile, onCommunity, onLife, onGames, onFamily, onFeedback }: Props) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -70,6 +71,7 @@ export function BottomNav({ current, onExplore, onCart, onRecipes, onBudget, onP
             {RECIPES_ON && row(S.explore.tabs.recipes, onRecipes)}
             {row(S.explore.tabs.budget, onBudget)}
             {row(S.nav.pantry, onPantry)}
+            {row(S.nav.family, onFamily)}
             {row(S.nav.life, onLife)}
             {row(S.nav.games, onGames)}
             {row(S.nav.profile, onProfile)}
