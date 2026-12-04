@@ -35,7 +35,7 @@ describe('family', () => {
     await addWish('Bunso', 'Chocolate milk');
     const [w] = await readList<Wish>(KID_KEYS.wishes);
     await Promise.all([acceptWish(w), acceptWish(w)]);
-    expect((await db.listItems.toArray()).map((l) => [l.label, l.quantity])).toEqual([['Chocolate milk', 1]]);
+    expect((await db.listItems.toArray()).map((l) => [l.label, l.quantity, l.kids])).toEqual([['Chocolate milk', 1, ['Bunso']]]);
     await addWish('Bunso', 'Candy');
     await removeKid('Bunso');
     expect(await readList(KID_KEYS.wishes)).toEqual([]);

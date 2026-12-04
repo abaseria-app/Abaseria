@@ -22,7 +22,7 @@ import { Pantry } from './screens/Pantry';
 import { MyLife } from './screens/MyLife';
 import { Games } from './screens/Games';
 import { Family } from './screens/Family';
-import { publish } from './lib/family';
+import { FamilyNews } from './components/FamilyNews';
 import { QuestionFlow } from './components/QuestionFlow';
 import { markShown, recordVisit, type QuestionSet } from './lib/visits';
 import type { CategoryId } from './lib/categories';
@@ -38,11 +38,6 @@ type Base = 'explore' | 'home';
 export default function App() {
   const [route, setRoute] = useState<Route>('loading');
   const routeRef = useRef(route);
-  // A family owner's list and pantry are copied up whenever they move between screens.
-  useEffect(() => {
-    if (route !== 'loading' && route !== 'login') void publish();
-  }, [route]);
-
   useEffect(() => {
     routeRef.current = route;
   }, [route]);
@@ -67,7 +62,7 @@ export default function App() {
   const [exploreTab, setExploreTab] = useState<ExploreTab>('products');
   const [exploreVisit, setExploreVisit] = useState(0);
   // Where the shopping list's Back goes: Explore, the recipe it was opened from, or Search.
-  const [listBack, setListBack] = useState<'explore' | 'recipe' | 'search'>('explore');
+  const [listBack, setListBack] = useState<'explore' | 'recipe' | 'search' | 'shop'>('explore');
   // Profile questions due on this visit (2nd: about you, 3rd: household). Counted when the app comes to the front.
   const [due, setDue] = useState<{ id: string; set: QuestionSet | null } | null>(null);
   const accountId = account?.id;
@@ -230,6 +225,7 @@ export default function App() {
   );
   return (
     <>
+      <FamilyNews screen={route} />
       {banner}
       {screen()}
       {questions}
@@ -340,6 +336,10 @@ export default function App() {
             }}
             onHome={() => {
               openExplore('products');
+            }}
+            onList={() => {
+              setListBack('shop');
+              setRoute('list');
             }}
             onCancelled={() => {
               setStartCapture(null);

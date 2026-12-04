@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { BottomNav, type MoreActions } from '../components/BottomNav';
+import { KID_NEWS, dropKidNews, type KidNews } from '../lib/cart';
 import { db } from '../lib/db';
 import {
   KID_KEYS, accept, acceptWish, addKid, addWish, ask, cancelAsk, cleanEmail, dropWish, endFamily, invite, joinFamily, leaveFamily,
@@ -170,7 +171,7 @@ function Member({ family, view, run }: { family: Fam; view: Ready; run: Run }) {
         <h2>{T().list}</h2>
         {!family.list.length && <p className="hint">{T().emptyList}</p>}
         {family.list.map((l, i) => (
-          <div className="me-stat" key={i}><span className={l.done ? 'wrap family-done' : 'wrap'}>{l.label}</span><strong>{l.grams ? formatGrams(l.grams) : `× ${l.quantity}`}</strong></div>
+          <div className={l.done ? 'family-line got' : 'family-line'} key={i}><span className="wrap">{l.label}<small>{l.done ? S.lists.inCart : S.lists.notYet}</small></span><strong>{l.grams ? formatGrams(l.grams) : `× ${l.quantity}`}</strong></div>
         ))}
       </section>
       <section className="card">
@@ -199,8 +200,8 @@ function Member({ family, view, run }: { family: Fam; view: Ready; run: Run }) {
 
 function Kids() {
   const data = useLiveQuery(async () => {
-    const [k, w] = await db.settings.bulkGet([KID_KEYS.kids, KID_KEYS.wishes]);
-    return { kids: parseList<string>(k?.value), wishes: parseList<Wish>(w?.value) };
+    const [k, w, n] = await db.settings.bulkGet([KID_KEYS.kids, KID_KEYS.wishes, KID_NEWS]);
+    return { kids: parseList<string>(k?.value), wishes: parseList<Wish>(w?.value), news: parseList<KidNews>(n?.value) };
   }, []);
   const [name, setName] = useState('');
   const [kid, setKid] = useState<string | null>(null);
@@ -216,6 +217,12 @@ function Kids() {
     <section className="card life-form">
       <h2>{T().kids}</h2>
       <p className="hint small">{T().kidsNote}</p>
+      {data.news.map((n) => (
+        <div className="family-ask family-got" key={n.id}>
+          <span><strong>{T().tellKid(n.kid, n.label)}</strong></span>
+          <button className="btn secondary" onClick={() => void dropKidNews(n.id)}>{T().told}</button>
+        </div>
+      ))}
       <div className="life-chips">
         {data.kids.map((k) => <button key={k} className={k === picked ? 'chip on' : 'chip'} aria-pressed={k === picked} onClick={() => setKid(k)}>{k}</button>)}
       </div>

@@ -391,3 +391,8 @@ create policy "owner answers" on public.family_requests for update to authentica
 drop policy if exists "owner or asker removes" on public.family_requests;
 create policy "owner or asker removes" on public.family_requests for delete to authenticated
   using (public.owns_family(family_id) or (user_id = auth.uid() and status = 'waiting' and public.in_family(family_id)));
+
+-- 029: a family request can be marked bought, so the asker hears it's on the way to the pantry (Dec 4, 2026).
+-- Run once in each project, dev first, after 028. Safe to run twice. Changes no existing data.
+alter table public.family_requests drop constraint if exists family_requests_status_check;
+alter table public.family_requests add constraint family_requests_status_check check (status in ('waiting', 'added', 'skipped', 'bought'));

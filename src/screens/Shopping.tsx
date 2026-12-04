@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PendingPhoto } from '../components/PendingPhoto';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { currentList } from '../lib/lists';
 import { S } from '../strings';
 import { db, recentLabels, setSetting, storeName, type Item } from '../lib/db';
 import { formatKg, formatPeso, lineTotal } from '../lib/money';
@@ -16,13 +17,14 @@ interface Props {
   tripId: number;
   onFinish: () => void;
   onHome: () => void;
+  onList?: () => void;
   onCancelled: () => void;
   /** Opened from Home's Scan item or Type it: start on that step. */
   startCapture?: 'tag' | 'typed' | null;
   onStartUsed?: () => void;
 }
 
-export function Shopping({ tripId, onFinish, onHome, onCancelled, startCapture, onStartUsed }: Props) {
+export function Shopping({ tripId, onFinish, onHome, onList, onCancelled, startCapture, onStartUsed }: Props) {
   const trip = useLiveQuery(() => db.trips.get(tripId), [tripId]);
   const branch = useLiveQuery(
     () => (trip?.branchUuid ? db.branches.where('uuid').equals(trip.branchUuid).first() : undefined),
@@ -35,6 +37,11 @@ export function Shopping({ tripId, onFinish, onHome, onCancelled, startCapture, 
   useEffect(() => {
     if (startCapture) onStartUsed?.();
   }, [startCapture, onStartUsed]);
+  const list = useLiveQuery(async () => {
+    const current = await currentList();
+    const lines = current ? (await db.listItems.where('listId').equals(current.id!).toArray()).filter((l) => !l.onStock) : [];
+    return { got: lines.filter((l) => l.checkedAt).length, all: lines.length };
+  }, []);
   const [editing, setEditing] = useState<Item | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
   const [undo, setUndo] = useState<Item | null>(null);
@@ -218,6 +225,10 @@ export function Shopping({ tripId, onFinish, onHome, onCancelled, startCapture, 
 
       {mismatch && <p className="warn">{S.shop.totalMismatch}</p>}
       {over && <p className="over-banner">{S.shop.overBanner(formatPeso(total - budget!))}</p>}
+
+      {onList && !!list?.all && (
+        <button className={`btn secondary wide shop-list-link ${list.got === list.all ? 'got' : ''}`} onClick={onList}>{S.lists.cartLink(list.got, list.all)}</button>
+      )}
 
       <ul className="items">
         {live.length === 0 && <li className="empty">{S.shop.empty}</li>}

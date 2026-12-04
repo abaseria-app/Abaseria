@@ -274,10 +274,11 @@ function Line({ line }: { line: ListItem }) {
     );
   }
   return (
-    <li className={`list-line ${done ? 'done' : ''} ${must ? '' : 'extra'}`}>
+    <li className={`list-line ${done ? 'done' : 'to-buy'} ${must ? '' : 'extra'}`}>
       <input type="checkbox" className="ing-check" checked={done} aria-label={S.lists.tickAria(line.label)} onChange={() => void toggleLine(line.id!)} />
       <span className="list-text">
         <span className="list-label">{line.label}</span>
+        <span className="list-state">{done ? S.lists.inCart : S.lists.notYet}</span>
         {line.note && <small>{line.note}</small>}
         {!done && (
           <span className="list-controls">

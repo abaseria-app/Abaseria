@@ -1208,7 +1208,7 @@ export const S = {
     iWant: 'I want…',
     howMany: 'How many',
     send: 'Ask for it',
-    status: { waiting: 'Waiting', added: 'Added to the list ✓', skipped: 'Not this time' },
+    status: { waiting: 'Waiting', added: 'On the list ✓', skipped: 'Not this time', bought: '🛍️ Bought. On its way to the pantry.' },
     stockSent: { konti: 'You said: konti', ubos: 'You said: ubos' },
     list: 'Shopping list',
     emptyList: 'The list is empty.',
@@ -1223,6 +1223,10 @@ export const S = {
     addKid: 'Add child',
     kidWants: (kid: string) => `${kid} wants…`,
     removeKid: (kid: string) => `Remove ${kid}`,
+    bought: (item: string) => `🛍️ ${item} was added to the cart and is now on its way to the pantry.`,
+    ok: 'Yay, got it',
+    tellKid: (kid: string, item: string) => `Tell ${kid}: ${item} is on its way to the pantry.`,
+    told: 'Done',
   },
 
   games: {
@@ -1542,7 +1546,10 @@ export const S = {
     cleared: (n: number) => `Removed ${n} ticked ${n === 1 ? 'item' : 'items'}.`,
     count: (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`,
     added: (name: string) => `Added to ${name}.`,
-    onPhone: 'Lists are saved only on this phone. Uninstalling the app, clearing Chrome’s data or changing phones erases them.',
+    notYet: 'Not in cart yet',
+    inCart: 'In cart ✓',
+    cartLink: (got: number, all: number) => `🛒 Shopping list: ${got} of ${all} in cart`,
+    onPhone: 'Lists are saved on this phone (and copied to your family if you share). Uninstalling the app, clearing Chrome’s data or changing phones erases them.',
     // From a recipe (L9)
     fromRecipe: 'Add ingredients to list',
     fromRecipeHint: 'Ticked “already have” items are left off.',
