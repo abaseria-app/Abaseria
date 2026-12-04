@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db';
-import { basketScore, best, choices, deck, priced } from './games';
+import { basketScore, deck, priced } from './games';
 import { HEALTH_DAYS, LIFE_KEYS, addDream, ofTheDay, shiftDay, tickHealth, toggleActivity, type Activity, type HealthRun, dreamToGoal, nextAudit, readList, streak, type Dream } from './life';
 import type { CatalogItem } from './search';
 
@@ -46,13 +46,6 @@ describe('my life', () => {
 
 describe('games', () => {
   const item = (n: number, extra: Partial<CatalogItem> = {}) => ({ key: `${n}`, barcode: `${n}`, name: `P${n}`, size: null, category: 'other', image: `i${n}`, prices: [], srpCentavos: 1000, ...extra }) as CatalogItem;
-  it('gives three different prices with the right one in it', () => {
-    for (const c of [100, 150, 2500, 99900]) {
-      const out = choices(c);
-      expect(new Set(out).size).toBe(3);
-      expect(out).toContain(c);
-    }
-  });
   it('skips products with no price and marks estimates', () => {
     expect(priced([item(1), item(2, { srpCentavos: null })]).map((p) => [p.key, p.seen])).toEqual([['1', null]]);
   });
@@ -60,13 +53,11 @@ describe('games', () => {
     const kilo = { storeKey: 's', storeLabel: 'S', seenOn: '2026-12-01', priceType: 'perkg', unitPriceCentavos: 30000, bundleQty: null, bundlePriceCentavos: null, isPromo: false, source: 'phone' };
     expect(priced([item(1, { srpCentavos: null, prices: [kilo as never] })])).toEqual([]);
   });
-  it('scores baskets and keeps the best', () => {
+  it('scores baskets', () => {
     expect([basketScore(50000), basketScore(25000), basketScore(50001)]).toEqual([100, 50, 0]);
-    expect(best({ tugma: 9, presyo: 4 }, 'tugma', 12).tugma).toBe(9);
-    expect(best({ presyo: 4 }, 'presyo', 7).presyo).toBe(7);
   });
   it('deals six pairs, or nothing without enough photos', () => {
-    expect(deck([1, 2, 3, 4, 5].map((n) => item(n)))).toBeNull();
-    expect(deck([1, 2, 3, 4, 5, 6, 7].map((n) => item(n)))).toHaveLength(12);
+    expect(deck([1, 2, 3, 4, 5].map((n) => item(n)), 6)).toBeNull();
+    expect(deck([1, 2, 3, 4, 5, 6, 7].map((n) => item(n)), 6)).toHaveLength(12);
   });
 });
