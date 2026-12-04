@@ -1075,3 +1075,12 @@ button.cook-clip small { font-weight: 400; opacity: .75; }
 .level-grid .locked { border-color: var(--line); color: var(--muted); }
 .game-verdict { font-weight: 800; color: var(--purple); }
 .game-cards.many { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+
+/* Family */
+.family .soon-header { display: flex; justify-content: space-between; align-items: center; min-height: 64px; }
+.family-ask { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.family-ask span { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.family-ask small { color: var(--muted); }
+.family-ask .btn { min-height: 40px; padding: 6px 10px; width: auto; }
+.family-done { text-decoration: line-through; opacity: .6; }
+.family .chip.on { background: var(--purple); color: #fff; }

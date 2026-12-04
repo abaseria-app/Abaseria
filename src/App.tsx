@@ -21,6 +21,8 @@ import { Profile } from './screens/Profile';
 import { Pantry } from './screens/Pantry';
 import { MyLife } from './screens/MyLife';
 import { Games } from './screens/Games';
+import { Family } from './screens/Family';
+import { publish } from './lib/family';
 import { QuestionFlow } from './components/QuestionFlow';
 import { markShown, recordVisit, type QuestionSet } from './lib/visits';
 import type { CategoryId } from './lib/categories';
@@ -29,13 +31,18 @@ import { NoticeBanner } from './components/NoticeBanner';
 import { dismissNotice, loadNotices, type Notice } from './lib/notices';
 import { LOGIN_REQUIRED, initAuth, onAccountChange, readReturn, savedAccount, type Account } from './lib/auth';
 
-type Route = 'loading' | 'login' | 'explore' | 'home' | 'start' | 'shop' | 'cashier' | 'settings' | 'ocrcheck' | 'results' | 'search' | 'soon' | 'profile' | 'recipe' | 'list' | 'feedback' | 'pantry' | 'life' | 'games';
+type Route = 'loading' | 'login' | 'explore' | 'home' | 'start' | 'shop' | 'cashier' | 'settings' | 'ocrcheck' | 'results' | 'search' | 'soon' | 'profile' | 'recipe' | 'list' | 'feedback' | 'pantry' | 'life' | 'games' | 'family';
 /** Screens a back button can return to. */
 type Base = 'explore' | 'home';
 
 export default function App() {
   const [route, setRoute] = useState<Route>('loading');
   const routeRef = useRef(route);
+  // A family owner's list and pantry are copied up whenever they move between screens.
+  useEffect(() => {
+    if (route !== 'loading' && route !== 'login') void publish();
+  }, [route]);
+
   useEffect(() => {
     routeRef.current = route;
   }, [route]);
@@ -179,6 +186,7 @@ export default function App() {
     onPantry: () => setRoute('pantry'),
     onLife: () => setRoute('life'),
     onGames: () => setRoute('games'),
+    onFamily: () => setRoute('family'),
     onProfile: () => setRoute('profile'),
     onCommunity: () => openSoon('community'),
     onFeedback: () => {
@@ -258,7 +266,7 @@ export default function App() {
             }}
             onCart={openCart}
             onTrip={() => setRoute('shop')}
-            more={{ onLife: moreActions.onLife, onGames: moreActions.onGames, onPantry: moreActions.onPantry, onProfile: moreActions.onProfile, onCommunity: moreActions.onCommunity, onFeedback: moreActions.onFeedback }}
+            more={{ onLife: moreActions.onLife, onGames: moreActions.onGames, onFamily: moreActions.onFamily, onPantry: moreActions.onPantry, onProfile: moreActions.onProfile, onCommunity: moreActions.onCommunity, onFeedback: moreActions.onFeedback }}
           />
         );
       case 'soon':
@@ -267,6 +275,8 @@ export default function App() {
         return <Pantry onExplore={() => openExplore('products')} onCart={openCart} more={moreActions} />;
       case 'life':
         return <MyLife onExplore={() => openExplore('products')} onCart={openCart} more={moreActions} />;
+      case 'family':
+        return <Family onExplore={() => openExplore('products')} onCart={openCart} more={moreActions} />;
       case 'games':
         return <Games onExplore={() => openExplore('products')} onCart={openCart} more={moreActions} />;
       case 'profile':
