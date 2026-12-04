@@ -30,6 +30,11 @@ describe('NCR store directory', () => {
     expect(near.length).toBeLessThanOrEqual(NEARBY_LIMIT);
     expect(directoryMatches(dir, [], null, '')).toEqual([]);
   });
+  it('finds Sta. and Santa either way', () => {
+    for (const q of ['SM Sta Mesa', 'sm sta. mesa', 'SM Santa Mesa']) {
+      expect(directoryMatches(dir, [], null, q).map((m) => `${m.store.chain} ${m.store.name}`)).toContain('SM Supermarket City Sta. Mesa');
+    }
+  });
   it('searches by words and hides stores already saved', () => {
     const s = dir.find((d) => d.chain === "Uncle John's")!;
     const found = directoryMatches(dir, [], null, `uncle johns ${s.name}`);
