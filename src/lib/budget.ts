@@ -102,6 +102,10 @@ export interface BudgetBill {
   notes?: string;
   /** Utang: what's still owed. 0 = cleared. Missing or null: an ordinary bill. */
   debtCentavos?: number | null;
+  /** Utang: the full amount of the loan when it started. */
+  loanTotalCentavos?: number | null;
+  /** Utang with an installment plan: how many monthly payments the terms say. Null or missing: no plan. */
+  termMonths?: number | null;
   /** Month (YYYY-MM) → the expense Mark paid created. */
   paid: Record<string, number>;
   createdAt: string;
@@ -128,6 +132,8 @@ export interface BudgetGoal {
   name: string;
   targetCentavos: number;
   contributions: GoalContribution[];
+  /** Set when this is a challenge made of squares. contributions follow the ticked squares. */
+  challenge?: { key: string; tiles: number[]; done: number[]; debt?: boolean };
   createdAt: string;
 }
 
