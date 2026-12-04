@@ -40,6 +40,37 @@ export async function saveAccount(input: Pick<BudgetAccount, 'kind' | 'name' | '
   return db.budgetAccounts.add({ ...clean, createdAt: now() });
 }
 
+/**
+ * Takes a finished trip's total from the chosen account (or adds it to a card). A trip is only ever deducted
+ * once. Null deducts nothing.
+ */
+export async function payTrip(tripId: number, accountId: number | null, centavos: number): Promise<void> {
+  await db.transaction('rw', db.trips, db.budgetAccounts, async () => {
+    const trip = await db.trips.get(tripId);
+    if (!trip || trip.paidFrom != null || accountId == null || centavos <= 0) return;
+    await spend(accountId, centavos);
+    await db.trips.update(tripId, { paidFrom: accountId, paidCentavos: centavos });
+  });
+}
+
+/**
+ * Paying a credit card moves money, so it isn't a new expense (the purchases were counted when charged).
+ * Lowers both the account paid from and the amount owed. Null: someone else paid, only the card changes.
+ */
+export async function payCard(cardId: number, fromId: number | null, centavos: number): Promise<void> {
+  await db.transaction('rw', db.budgetAccounts, async () => {
+    const card = await db.budgetAccounts.get(cardId);
+    if (!card || card.kind !== 'card') throw new Error('That card is gone.');
+    if (centavos <= 0 || centavos > card.balanceCentavos) throw new Error('That’s more than what’s owed on the card.');
+    if (fromId != null) {
+      const from = await db.budgetAccounts.get(fromId);
+      if (!from || from.kind === 'card') throw new Error('Pick cash, a bank or an e-wallet.');
+      await spend(fromId, centavos);
+    }
+    await db.budgetAccounts.update(cardId, { balanceCentavos: card.balanceCentavos - centavos, updatedAt: now() });
+  });
+}
+
 export const deleteAccount = (id: number) => db.budgetAccounts.delete(id);
 
 /** Adds an expense, or saves changes to one. Changing a bill payment keeps its link to the bill. */

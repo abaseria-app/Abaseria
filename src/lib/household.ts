@@ -24,9 +24,21 @@ export function balanceAfter(a: Pick<BudgetAccount, 'kind' | 'balanceCentavos'>,
   return a.kind === 'card' ? a.balanceCentavos + centavos : a.balanceCentavos - centavos;
 }
 
-/** What's still to pay on this month's bills. The last payment of an utang is only what's left on it. */
+/** What's still to pay on these bills. All payments of one utang together never exceed what's left on it. */
 export function unpaidTotal(bills: BillDue[]): number {
-  return bills
-    .filter((b) => b.paidExpenseId == null)
-    .reduce((s, b) => s + (b.bill.debtCentavos != null ? Math.min(b.bill.amountCentavos, b.bill.debtCentavos) : b.bill.amountCentavos), 0);
+  const left = new Map<unknown, number>();
+  let sum = 0;
+  for (const b of bills) {
+    if (b.paidExpenseId != null) continue;
+    if (b.bill.debtCentavos == null) {
+      sum += b.bill.amountCentavos;
+      continue;
+    }
+    const key = b.bill.id ?? b.bill;
+    const owed = left.get(key) ?? b.bill.debtCentavos;
+    const part = Math.min(b.bill.amountCentavos, owed);
+    left.set(key, owed - part);
+    sum += part;
+  }
+  return sum;
 }
