@@ -892,3 +892,13 @@ button.cook-clip small { font-weight: 400; opacity: .75; }
 .snow-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 14px; background: var(--card); color: var(--navy); }
 .snow-list li.focus { border-color: #4b1f6f; }
 .snow-list small { grid-column: 1 / -1; }
+/* Three small squares across, so more challenges fit on one phone screen */
+.challenge-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.challenge-square { padding: 9px; border-radius: 14px; gap: 4px; overflow: hidden; }
+.challenge-square strong { font-size: .88rem; line-height: 1.2; }
+.challenge-square small { font-size: .72rem; line-height: 1.25; }
+.challenge-square span { font-size: .72rem; line-height: 1.2; }
+/* Rows share one height and grow with their text, so nothing is cut off on narrow phones */
+.challenge-grid { grid-auto-rows: 1fr; }
+.challenge-square { aspect-ratio: auto; min-height: 108px; overflow-wrap: anywhere; }
+.challenge-square:has(span) small { display: none; }
