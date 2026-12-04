@@ -8,7 +8,7 @@ import type { ListItem, ShoppingList } from './lists';
 export const STORE_CHAINS = [
   '7-Eleven',
   'Alfamart',
-  'Ministop',
+  "Uncle John's",
   'Puregold',
   'SM Supermarket',
   'SM Hypermarket',
@@ -18,6 +18,16 @@ export const STORE_CHAINS = [
   'Shopwise',
   'S&R',
   'Landers',
+  'Lawson',
+  'Robinsons Easymart',
+  'Puremart',
+  'The Marketplace',
+  'Super8',
+  'FamilyMart',
+  'Merrymart',
+  'DALI',
+  'O!Save',
+  'AllDay',
   'Palengke (wet market)',
   'Sari-sari store',
   'Other',
@@ -309,6 +319,14 @@ class AbaseriaDB extends Dexie {
       tripReceipts: 'tripId, takenAt',
       pantry: '++id, &key',
       budgetAccounts: '++id',
+    });
+    // Ministop is now Uncle John's: rename saved stores and trips so one shop isn't listed twice.
+    this.version(9).upgrade(async (tx) => {
+      for (const table of ['branches', 'trips']) {
+        await tx.table(table).toCollection().modify((row: { chain?: string }) => {
+          if (row.chain === 'Ministop') row.chain = "Uncle John's";
+        });
+      }
     });
   }
 }
