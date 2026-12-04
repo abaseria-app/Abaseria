@@ -46,7 +46,16 @@ function saved(s: DirectoryStore, branches: Branch[]): boolean {
   );
 }
 
-const plain = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ'’.&!-]/g, '');
+// Short and long spellings that shoppers mix up.
+const LONG: Record<string, string> = { sta: 'santa', sto: 'santo', gen: 'general' };
+
+const plain = (t: string) =>
+  t
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f'’&!-]/g, '')
+    .replace(/\./g, ' ')
+    .replace(/\b(sta|sto|gen)\b/g, (w) => LONG[w]);
 
 /**
  * With a search: stores whose chain, name or city contain every word, nearest first.
