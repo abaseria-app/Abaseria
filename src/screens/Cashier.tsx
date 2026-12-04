@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { S } from '../strings';
 import { db, setSetting } from '../lib/db';
+import { payTrip } from '../lib/budgetStore';
+import { PayFrom, canPay } from '../components/BudgetForms';
 import { formatPeso, parsePesoInput } from '../lib/money';
 import { logEvent } from '../lib/events';
 import { syncPantry } from '../lib/pantry';
@@ -28,7 +30,14 @@ export function Cashier({ tripId, testMode, onBack, onEnded }: Props) {
   const receiptCentavos = parsePesoInput(receiptTotal);
   const diff = matched === false && receiptCentavos != null ? receiptCentavos - total : null;
 
+  // Household plan: only asked once the shopper has money accounts.
+  const accounts = useLiveQuery(() => db.budgetAccounts.toArray(), []) ?? [];
+  const [from, setFrom] = useState<number | null | undefined>(undefined);
+  const paying = matched === false ? (receiptCentavos ?? total) : total;
+  const askPay = accounts.length > 0 && paying > 0;
+
   async function end(pantryAdd: boolean | null) {
+    if (askPay) await payTrip(tripId, from ?? null, paying);
     const count = receiptItems.trim() ? Number(receiptItems) : null;
     const endedAt = new Date().toISOString();
     await db.trips.update(tripId, {
@@ -91,8 +100,10 @@ export function Cashier({ tripId, testMode, onBack, onEnded }: Props) {
         </label>
       )}
 
+      {askPay && <PayFrom accounts={accounts} value={from} onChange={setFrom} amount={paying} />}
+
       <div className="bottom">
-        <button className="btn primary huge" onClick={() => setAsking(true)}>{S.cashier.endTrip}</button>
+        <button className="btn primary huge" disabled={askPay && !canPay(accounts, from, paying)} onClick={() => setAsking(true)}>{S.cashier.endTrip}</button>
       </div>
       {asking && <EndTripQuestions tripId={tripId} itemCount={items.length} onClose={() => setAsking(false)} onDone={(p) => void end(p)} />}
     </main>

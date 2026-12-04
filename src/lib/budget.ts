@@ -205,6 +205,22 @@ export function billsForMonth(bills: BudgetBill[], month: string, today: string,
   return out.sort((a, b) => Number(a.paidExpenseId != null) - Number(b.paidExpenseId != null) || a.due.localeCompare(b.due) || a.bill.name.localeCompare(b.bill.name));
 }
 
+/**
+ * Bills from months before this one that were never marked paid, oldest first. Counting starts at the later
+ * of the first due month and the month the bill was typed in, so adding an old bill doesn't invent arrears.
+ */
+export function earlierUnpaid(bills: BudgetBill[], month: string, today: string, expenseIds: Set<number>): BillDue[] {
+  const out: BillDue[] = [];
+  for (const bill of bills) {
+    const added = thisMonth(new Date(bill.createdAt));
+    const first = monthOf(bill.firstDue);
+    for (let m = first > added ? first : added; m < month; m = shiftMonth(m, 1)) {
+      out.push(...billsForMonth([bill], m, today, expenseIds).filter((b) => b.paidExpenseId == null));
+    }
+  }
+  return out.sort((a, b) => a.due.localeCompare(b.due) || a.bill.name.localeCompare(b.bill.name));
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Trips → Groceries
 

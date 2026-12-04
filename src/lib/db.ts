@@ -63,6 +63,9 @@ export interface Trip {
   receiptMatched: boolean | null;
   receiptTotalCentavos: number | null;
   receiptItemCount: number | null;
+  /** The Budget account this trip was paid from, and how much was taken. Missing or null: nothing was deducted. */
+  paidFrom?: number | null;
+  paidCentavos?: number | null;
   /** The shopper's answer to "Add all items to your Pantry?" at the end of the trip. Pantry reads it once it's built. */
   pantryAdd?: boolean | null;
   /** When this trip's items were counted into the Pantry, so they're never counted twice. */
