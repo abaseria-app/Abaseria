@@ -19,6 +19,8 @@ import { ShoppingListScreen } from './screens/ShoppingList';
 import { ComingSoon, type SoonFeature } from './screens/ComingSoon';
 import { Profile } from './screens/Profile';
 import { Pantry } from './screens/Pantry';
+import { MyLife } from './screens/MyLife';
+import { Games } from './screens/Games';
 import { QuestionFlow } from './components/QuestionFlow';
 import { markShown, recordVisit, type QuestionSet } from './lib/visits';
 import type { CategoryId } from './lib/categories';
@@ -27,7 +29,7 @@ import { NoticeBanner } from './components/NoticeBanner';
 import { dismissNotice, loadNotices, type Notice } from './lib/notices';
 import { LOGIN_REQUIRED, initAuth, onAccountChange, readReturn, savedAccount, type Account } from './lib/auth';
 
-type Route = 'loading' | 'login' | 'explore' | 'home' | 'start' | 'shop' | 'cashier' | 'settings' | 'ocrcheck' | 'results' | 'search' | 'soon' | 'profile' | 'recipe' | 'list' | 'feedback' | 'pantry';
+type Route = 'loading' | 'login' | 'explore' | 'home' | 'start' | 'shop' | 'cashier' | 'settings' | 'ocrcheck' | 'results' | 'search' | 'soon' | 'profile' | 'recipe' | 'list' | 'feedback' | 'pantry' | 'life' | 'games';
 /** Screens a back button can return to. */
 type Base = 'explore' | 'home';
 
@@ -49,8 +51,9 @@ export default function App() {
   const [soon, setSoon] = useState<SoonFeature>('community');
   // Home's Scan item / Type it: which step the trip screen opens on. Used once.
   const [startCapture, setStartCapture] = useState<'tag' | 'typed' | null>(null);
-  // Send feedback is reached from More and from Settings; Back returns to whichever it was.
-  const [feedbackBack, setFeedbackBack] = useState<'explore' | 'settings'>('settings');
+  // Send feedback is reached from More, Profile and Settings; Back returns to whichever it was.
+  const [settingsBack, setSettingsBack] = useState<'home' | 'profile'>('home');
+  const [feedbackBack, setFeedbackBack] = useState<'explore' | 'settings' | 'profile'>('settings');
   const [notices, setNotices] = useState<Notice[]>([]);
   // The recipe open on the recipe screen, and which Explore tab to come back to.
   const [recipeSlug, setRecipeSlug] = useState<string | null>(null);
@@ -174,6 +177,8 @@ export default function App() {
     onRecipes: () => openExplore('recipes'),
     onBudget: () => openExplore('budget'),
     onPantry: () => setRoute('pantry'),
+    onLife: () => setRoute('life'),
+    onGames: () => setRoute('games'),
     onProfile: () => setRoute('profile'),
     onCommunity: () => openSoon('community'),
     onFeedback: () => {
@@ -253,13 +258,17 @@ export default function App() {
             }}
             onCart={openCart}
             onTrip={() => setRoute('shop')}
-            more={{ onPantry: moreActions.onPantry, onProfile: moreActions.onProfile, onCommunity: moreActions.onCommunity, onFeedback: moreActions.onFeedback }}
+            more={{ onLife: moreActions.onLife, onGames: moreActions.onGames, onPantry: moreActions.onPantry, onProfile: moreActions.onProfile, onCommunity: moreActions.onCommunity, onFeedback: moreActions.onFeedback }}
           />
         );
       case 'soon':
         return <ComingSoon key={soon} feature={soon} onExplore={() => openExplore('products')} onCart={openCart} onScan={() => scan('explore')} more={moreActions} />;
       case 'pantry':
         return <Pantry onExplore={() => openExplore('products')} onCart={openCart} more={moreActions} />;
+      case 'life':
+        return <MyLife onExplore={() => openExplore('products')} onCart={openCart} more={moreActions} />;
+      case 'games':
+        return <Games onExplore={() => openExplore('products')} onCart={openCart} more={moreActions} />;
       case 'profile':
         return (
           <Profile
@@ -268,7 +277,14 @@ export default function App() {
             onExplore={() => openExplore('products')}
             onCart={openCart}
             more={moreActions}
-            onSettings={() => setRoute('settings')}
+            onSettings={() => {
+              setSettingsBack('profile');
+              setRoute('settings');
+            }}
+            onFeedback={() => {
+              setFeedbackBack('profile');
+              setRoute('feedback');
+            }}
           />
         );
       case 'home':
@@ -278,7 +294,10 @@ export default function App() {
             toast={toast}
             onStart={() => scan('home')}
             onContinue={() => setRoute('shop')}
-            onSettings={() => setRoute('settings')}
+            onSettings={() => {
+              setSettingsBack('home');
+              setRoute('settings');
+            }}
             onSearch={() => search('home')}
             onExplore={() => openExplore('products')}
             more={moreActions}
@@ -349,7 +368,7 @@ export default function App() {
               setFeedbackBack('settings');
               setRoute('feedback');
             }}
-            onBack={() => setRoute('home')}
+            onBack={() => setRoute(settingsBack)}
           />
         );
       case 'feedback':

@@ -548,5 +548,23 @@ await ok('Admin adds a recipe with a TikTok link', 'authenticated', UA, `insert 
 await refused('a link that isn’t TikTok', 'authenticated', UA, `insert into public.recipes (slug, title_en, category, servings, tiktok_url) values ('tt-bad', 'TT', 'chicken', 2, 'https://example.com/x')`);
 await ok('logged-out phone may read the TikTok column', 'anon', null, `select tiktok_url from public.recipes limit 1`);
 
+// 027: game progress and standing.
+const prog = (g, l, p) => `insert into public.game_progress (game, level, points) values ('${g}', ${l}, ${p})`;
+const standingSql = `select players, behind from public.game_standing('tugma')`;
+await ok('shopper joins a ranking', 'authenticated', U1, prog('tugma', 5, 400));
+await ok('another joins', 'authenticated', U3, prog('tugma', 2, 150));
+await refused('more points than the levels allow', 'authenticated', U3, prog('presyo', 1, 101));
+await refused('level over 100', 'authenticated', U3, prog('kasya', 101, 100));
+await refused('joining as someone else', 'authenticated', U3, `insert into public.game_progress (user_id, game, level, points) values ('${U1}', 'kasya', 1, 1)`);
+await ok('shopper reads only their own row', 'authenticated', U1, `select points from public.game_progress`, (r) => r.rows.length === 1 && r.rows[0].points === 400);
+await ok('standing counts the others without showing them', 'authenticated', U1, standingSql, (r) => r.rows[0]?.players === 2 && r.rows[0]?.behind === 1);
+await ok('shopper who has not joined gets nothing', 'authenticated', UP, standingSql, (r) => r.rows.length === 0);
+await refused('logged-out phone asks for a standing', 'anon', null, standingSql);
+await refused('logged-out phone reads progress', 'anon', null, `select * from public.game_progress`);
+try { await asGuest(prog('tugma', 1, 1)); fail++; console.log('FAIL guest joins a ranking was allowed'); }
+catch (e) { pass++; console.log('PASS guest joins a ranking ::', e.message); }
+await ok('shopper updates their own', 'authenticated', U3, `update public.game_progress set level = 9, points = 800`, (r) => (r.affectedRows ?? 0) === 1);
+await ok('shopper leaves', 'authenticated', U3, `delete from public.game_progress`, (r) => (r.affectedRows ?? 0) === 1);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
