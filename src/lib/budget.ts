@@ -128,6 +128,8 @@ export interface BudgetGoal {
   name: string;
   targetCentavos: number;
   contributions: GoalContribution[];
+  /** Set when this is a challenge made of squares. contributions follow the ticked squares. */
+  challenge?: { key: string; tiles: number[]; done: number[]; debt?: boolean };
   createdAt: string;
 }
 
