@@ -916,3 +916,9 @@ button.cook-clip small { font-weight: 400; opacity: .75; }
 .ipon-page .snow-list { margin: 0; gap: 6px; }
 .ipon-page .snow-list li { padding: 8px 12px; }
 .ipon-page .btn { min-height: 48px; margin: 0; }
+
+.snow-list li .snow-name { justify-self: start; min-height: 32px; padding: 0; font-weight: 800; text-align: left; }
+.loan-party { display: grid; gap: 4px; padding: 18px 14px; border-radius: 18px; background: #fed71d; color: #1a3555; text-align: center; animation: party .7s ease-out 3 alternate; }
+.loan-party strong { font-size: 1.6rem; }
+@keyframes party { from { transform: scale(.96); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .loan-party { animation: none; } }

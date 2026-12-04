@@ -142,7 +142,7 @@ export const deleteIncome = (id: number) => db.budgetIncome.delete(id);
 
 // Bills -------------------------------------------------------------------------------------------------
 
-export async function saveBill(input: Pick<BudgetBill, 'name' | 'category' | 'amountCentavos' | 'firstDue' | 'repeats' | 'accountNo' | 'notes' | 'debtCentavos'>, id?: number): Promise<number> {
+export async function saveBill(input: Pick<BudgetBill, 'name' | 'category' | 'amountCentavos' | 'firstDue' | 'repeats' | 'accountNo' | 'notes' | 'debtCentavos' | 'loanTotalCentavos' | 'termMonths'>, id?: number): Promise<number> {
   const clean = { ...input, name: input.name.trim() };
   if (id != null) {
     await db.budgetBills.update(id, clean);

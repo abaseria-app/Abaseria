@@ -64,7 +64,7 @@ const REPORTS: View[] = ['overview', 'records', 'income'];
 type Sheet =
   | { kind: 'expense'; expense?: BudgetExpense }
   | { kind: 'income'; income?: BudgetIncome }
-  | { kind: 'bill'; bill?: BudgetBill; debt?: boolean }
+  | { kind: 'bill'; bill?: BudgetBill }
   | { kind: 'pay'; due: BillDue; suggest?: number }
   | { kind: 'payCard'; card: BudgetAccount }
   | { kind: 'account'; account?: BudgetAccount }
@@ -172,10 +172,11 @@ export function Budget() {
           go={(p) => { setIpon(p); window.scrollTo(0, 0); }}
           goals={data.goals}
           bills={data.bills}
+          expenses={data.expenses}
           due={monthView(data, current, today).bills}
           today={today}
           onGoals={() => setView('goals')}
-          onAddDebt={() => setSheet({ kind: 'bill', debt: true })}
+          onEditDebt={(bill) => setSheet({ kind: 'bill', bill })}
           onPay={(due, suggest) => setSheet({ kind: 'pay', due, suggest })}
         />
       )}
@@ -681,7 +682,7 @@ function SheetFor({ sheet, accounts, month, today, v, grocery, onClose }: { shee
     case 'income':
       return <IncomeSheet income={sheet.income} defaultDate={defaultDate} onClose={onClose} />;
     case 'bill':
-      return <BillSheet debt={sheet.debt} bill={sheet.bill} defaultDate={defaultDate} onClose={onClose} />;
+      return <BillSheet bill={sheet.bill} defaultDate={defaultDate} onClose={onClose} />;
     case 'pay':
       return <PaySheet accounts={accounts} due={sheet.due} suggest={sheet.suggest} today={today} onClose={onClose} />;
     case 'payCard':
@@ -804,7 +805,7 @@ function IncomeSheet({ income, defaultDate, onClose }: { income?: BudgetIncome; 
   );
 }
 
-function BillSheet({ bill, debt: newDebt, defaultDate, onClose }: { debt?: boolean; bill?: BudgetBill; defaultDate: string; onClose: () => void }) {
+function BillSheet({ bill, defaultDate, onClose }: { bill?: BudgetBill; defaultDate: string; onClose: () => void }) {
   const [name, setName] = useState(bill?.name ?? '');
   const [category, setCategory] = useState<BudgetCategory>(bill?.category ?? 'others');
   const [amount, setAmount] = useState(bill ? pesoInput(bill.amountCentavos) : '');
@@ -813,7 +814,7 @@ function BillSheet({ bill, debt: newDebt, defaultDate, onClose }: { debt?: boole
   const [accountNo, setAccountNo] = useState(bill?.accountNo ?? '');
   const [notes, setNotes] = useState(bill?.notes ?? '');
   const [debt, setDebt] = useState(bill?.debtCentavos != null ? pesoInput(bill.debtCentavos) : '');
-  const [isDebt, setIsDebt] = useState(bill ? bill.debtCentavos != null : !!newDebt);
+  const [isDebt, setIsDebt] = useState(bill?.debtCentavos != null);
   const [more, setMore] = useState(!!(bill?.accountNo || bill?.notes));
   const centavos = parsePesoInput(amount);
   const owed = parsePesoInput(debt);

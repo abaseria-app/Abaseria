@@ -1,6 +1,6 @@
 // Ipon and debt-free challenges (Dec 4, 2026), and the debt snowball. All kept on the phone.
 import { db } from './db';
-import type { BudgetBill, BudgetGoal } from './budget';
+import type { BudgetBill, BudgetExpense, BudgetGoal } from './budget';
 
 export type ChallengeKey = 'weeks52' | 'envelopes100' | 'sprint30' | 'fifty' | 'barya' | 'pasko' | 'noUtang' | 'sell' | 'baon';
 
@@ -108,4 +108,44 @@ export function snowball(bills: BudgetBill[], extra: number): Snowball {
     }
   }
   return { debts, monthly, focusPayment, months };
+}
+
+// Emergency funds ---------------------------------------------------------------------------------------
+
+export type FundKey = 'starter' | 'months' | 'vehicle' | 'medical' | 'house' | 'school';
+export const FUND_KEYS: FundKey[] = ['starter', 'months', 'vehicle', 'medical', 'house', 'school'];
+
+/** Suggested starting targets in centavos, which the shopper can change. 'months' comes from their expenses. */
+export const FUND_DEFAULTS: Record<FundKey, number | null> = { starter: 2000000, months: null, vehicle: 1500000, medical: 2000000, house: 1500000, school: 1000000 };
+
+/** A target cut into equal squares of whole centavos that add up to exactly the target. */
+export function splitTarget(target: number, n: number): number[] {
+  const base = Math.floor(target / n);
+  const extra = target - base * n;
+  return Array.from({ length: n }, (_, i) => base + (i < extra ? 1 : 0));
+}
+
+// One loan ----------------------------------------------------------------------------------------------
+
+export interface LoanRecord {
+  rows: Array<{ month: string; date: string; centavos: number }>;
+  /** Paid off the loan before it was recorded here. */
+  before: number;
+  paid: number;
+  cleared: boolean;
+}
+
+/** What has been paid on one utang, month by month, from the payments recorded on its bill. */
+export function loanRecord(bill: BudgetBill, expenses: BudgetExpense[]): LoanRecord {
+  const byId = new Map(expenses.map((e) => [e.id, e]));
+  const rows = Object.entries(bill.paid ?? {})
+    .flatMap(([month, id]) => {
+      const e = byId.get(id);
+      return e ? [{ month, date: e.date, centavos: e.debtPaidCentavos ?? e.amountCentavos }] : [];
+    })
+    .sort((a, b) => a.month.localeCompare(b.month));
+  const inApp = rows.reduce((s, r) => s + r.centavos, 0);
+  const owed = bill.debtCentavos ?? 0;
+  const total = Math.max(bill.loanTotalCentavos ?? owed + inApp, owed + inApp);
+  return { rows, before: total - owed - inApp, paid: total - owed, cleared: owed === 0 };
 }

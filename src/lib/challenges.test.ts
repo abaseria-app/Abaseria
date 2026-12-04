@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db';
 import { goalSaved, type BudgetBill } from './budget';
-import { CHALLENGES, snowball, startChallenge, sumTiles, toggleTile } from './challenges';
+import { CHALLENGES, loanRecord, snowball, splitTarget, startChallenge, sumTiles, toggleTile } from './challenges';
 
 beforeEach(() => db.budgetGoals.clear());
 const debt = (name: string, amountCentavos: number, debtCentavos: number): BudgetBill => ({ name, category: 'others', amountCentavos, debtCentavos, firstDue: '2026-12-05', repeats: 'monthly', paid: {}, createdAt: '' });
@@ -30,5 +30,18 @@ describe('challenges', () => {
 
   it('keeps rolling the payment of an utang already cleared', () => {
     expect(snowball([debt('Done', 50000, 0), debt('Left', 100000, 300000)], 0).focusPayment).toBe(150000);
+  });
+});
+
+describe('funds and loans', () => {
+  it('cuts a target into squares that add up exactly', () => {
+    const t = splitTarget(2000000, 30);
+    expect([t.length, sumTiles(t)]).toEqual([30, 2000000]);
+  });
+
+  it('records a loan month by month, including what was paid before', () => {
+    const bill = { ...debt('Loan', 1000, 3000), id: 1, loanTotalCentavos: 10000, paid: { '2026-12': 7 } };
+    const r = loanRecord(bill, [{ id: 7, date: '2026-12-15', name: 'Loan', category: 'others', amountCentavos: 1000, source: 'bill', debtPaidCentavos: 1000, createdAt: '' }]);
+    expect([r.rows.length, r.before, r.paid, r.cleared]).toEqual([1, 6000, 7000, false]);
   });
 });
