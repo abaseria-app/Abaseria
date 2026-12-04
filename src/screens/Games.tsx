@@ -6,6 +6,7 @@ import { S } from '../strings';
 import { BottomNav, type MoreActions } from '../components/BottomNav';
 import { loadPhoneCatalog, loadSharedCatalog, mergeCatalogs } from '../lib/catalog';
 import { db, getSetting, setSetting } from '../lib/db';
+import { GameArt } from '../components/GameArt';
 import {
   BASKET_CARDS, BASKET_CENTAVOS, GAME_SCORES, ROUNDS, basketScore, best, choices, deck, parseScores, priced, shuffle,
   type Card, type Priced, type Scores,
@@ -15,7 +16,6 @@ import type { CatalogItem } from '../lib/search';
 
 type Game = 'presyo' | 'kasya' | 'tugma';
 const GAMES: Game[] = ['presyo', 'kasya', 'tugma'];
-const ICONS: Record<Game, string> = { presyo: '🏷️', kasya: '🧺', tugma: '🃏' };
 const T = () => S.games;
 
 async function record(game: keyof Scores, score: number) {
@@ -61,12 +61,11 @@ export function Games({ onExplore, onCart, more }: Props) {
       </header>
       <div className="explore-body">
         {!game ? (
-          <div className="me-menu">
+          <div className="game-squares">
             {GAMES.map((g) => (
-              <button className="me-item" key={g} onClick={() => { setGame(g); window.scrollTo(0, 0); }}>
-                <span className="me-icon" aria-hidden="true">{ICONS[g]}</span>
-                <span className="me-text"><strong>{T().names[g]}</strong><small>{T().how[g]}</small><small>{bestLine(g)}</small></span>
-                <span className="me-go" aria-hidden="true">›</span>
+              <button className={`game-square ${g}`} key={g} onClick={() => { setGame(g); window.scrollTo(0, 0); }}>
+                <GameArt game={g} />
+                <span className="game-square-text"><strong>{T().names[g]}</strong><small>{T().how[g]}</small><em>{bestLine(g)}</em></span>
               </button>
             ))}
           </div>

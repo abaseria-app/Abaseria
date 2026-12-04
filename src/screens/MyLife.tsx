@@ -3,13 +3,13 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { S } from '../strings';
 import { BottomNav, type MoreActions } from '../components/BottomNav';
-import { db } from '../lib/db';
 import {
-  AREAS, LIFE_KEYS, addDream, addHabit, dreamToGoal, nextAudit, parseList, removeDream, removeHabit, saveAudit, shiftDay, streak, toggleDay, updateDream,
-  type Area, type Audit, type Dream, type Habit,
+  AREAS, addDream, addHabit, dreamToGoal, nextAudit, removeDream, removeHabit, saveAudit, shiftDay, streak, toggleDay, updateDream,
+  type Area, type Dream, type Habit,
 } from '../lib/life';
 import { formatPeso, parsePesoInput } from '../lib/money';
 import { manilaDay } from '../lib/visits';
+import { AREA_ICONS, AreaPage, loadLife, type LifeData } from './LifeAreas';
 
 type Tab = 'bucket' | 'audit' | 'habits';
 const T = () => S.life;
@@ -24,20 +24,18 @@ interface Props {
 export function MyLife({ onExplore, onCart, more }: Props) {
   const [tab, setTab] = useState<Tab>('bucket');
   const [dreamId, setDreamId] = useState<string | null>(null);
-  const data = useLiveQuery(async () => {
-    const [rows, goals] = await Promise.all([db.settings.bulkGet(Object.values(LIFE_KEYS)), db.budgetGoals.toArray()]);
-    return { dreams: parseList<Dream>(rows[0]?.value), audits: parseList<Audit>(rows[1]?.value), habits: parseList<Habit>(rows[2]?.value), goals };
-  }, []);
+  const [area, setArea] = useState<Area | null>(null);
+  const data = useLiveQuery(loadLife, []);
   const dream = data?.dreams.find((d) => d.id === dreamId) ?? null;
 
   return (
     <main className="screen explore with-nav life">
       <header className="soon-header">
-        <h1>{dream ? T().tabs.bucket : T().title}</h1>
-        {dream && <button className="link" onClick={() => setDreamId(null)}>{T().back}</button>}
+        <h1>{dream ? T().tabs.bucket : area ? T().areas[area] : T().title}</h1>
+        {(dream || area) && <button className="link" onClick={() => { setDreamId(null); setArea(null); }}>{T().back}</button>}
       </header>
       <div className="explore-body">
-        {!dream && (
+        {!dream && !area && (
           <div className="life-tabs" role="tablist">
             {(['bucket', 'audit', 'habits'] as const).map((t) => (
               <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{T().tabs[t]}</button>
@@ -52,10 +50,17 @@ export function MyLife({ onExplore, onCart, more }: Props) {
             onGone={() => setDreamId(null)}
             onBudget={more.onBudget}
           />
+        ) : area ? (
+          <AreaPage
+            area={area}
+            data={data}
+            onBudget={more.onBudget}
+            onBucket={() => { setArea(null); setTab('bucket'); window.scrollTo(0, 0); }}
+          />
         ) : tab === 'bucket' ? (
-          <Bucket dreams={data.dreams} open={setDreamId} />
+          <Bucket dreams={data.dreams} open={(id) => { setDreamId(id); window.scrollTo(0, 0); }} />
         ) : tab === 'audit' ? (
-          <AuditTab audits={data.audits} />
+          <AuditTab data={data} open={(a) => { setArea(a); window.scrollTo(0, 0); }} />
         ) : (
           <Habits habits={data.habits} />
         )}
@@ -71,12 +76,13 @@ function Bucket({ dreams, open }: { dreams: Dream[]; open: (id: string) => void 
   const [title, setTitle] = useState('');
   const [cost, setCost] = useState('');
   const [date, setDate] = useState('');
+  const [inspo, setInspo] = useState<string | null>(null);
   const centavos = cost.trim() ? parsePesoInput(cost) : null;
   const bad = !!cost.trim() && !centavos;
   async function save() {
     if (!title.trim() || bad) return;
-    await addDream(title, centavos, date || null);
-    setTitle(''); setCost(''); setDate(''); setAdding(false);
+    await addDream(title, centavos, date || null, inspo);
+    setTitle(''); setCost(''); setDate(''); setInspo(null); setAdding(false);
   }
   return (
     <>
@@ -88,6 +94,7 @@ function Bucket({ dreams, open }: { dreams: Dream[]; open: (id: string) => void 
           <div className="life-chips">
             {T().ideas.map((i) => <button key={i} className="chip" onClick={() => setTitle(i)}>{i}</button>)}
           </div>
+          <PhotoSlot label={T().dreamPhoto} src={inspo} onPick={setInspo} />
           <label>{T().dreamCost}<input value={cost} inputMode="decimal" placeholder="₱" onChange={(e) => setCost(e.target.value)} /></label>
           {bad && <p className="hint profile-error">{T().badAmount}</p>}
           <label>{T().dreamDate}<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
@@ -95,21 +102,25 @@ function Bucket({ dreams, open }: { dreams: Dream[]; open: (id: string) => void 
           <button className="btn secondary wide" onClick={() => setAdding(false)}>{T().cancel}</button>
         </section>
       ) : (
-        <div className="challenge-grid">
+        <div className="dream-grid">
           {dreams.map((d, n) => (
-            <button key={d.id} className={`challenge-square tone${n % 6}`} onClick={() => open(d.id)}>
+            <button key={d.id} className={`dream-square tone${n % 6}`} onClick={() => open(d.id)}>
+              <span className="dream-photos">
+                {d.inspo ? <img src={d.inspo} alt="" /> : <i aria-hidden="true">🌟</i>}
+                {d.photo ? <img src={d.photo} alt="" /> : <i aria-hidden="true">🙋</i>}
+              </span>
               <strong>{d.doneOn ? '🎉 ' : ''}{d.title}</strong>
               <small>{d.doneOn ? T().done : d.costCentavos ? formatPeso(d.costCentavos) : T().open}</small>
             </button>
           ))}
-          <button className="challenge-square life-add" onClick={() => setAdding(true)}><strong>＋</strong><small>{T().newDream}</small></button>
+          <button className="dream-square life-add" onClick={() => setAdding(true)}><strong>＋ {T().newDream}</strong></button>
         </div>
       )}
     </>
   );
 }
 
-/** A photo for a finished dream, shrunk on the phone (which also drops its location data). */
+/** A photo for a dream, shrunk on the phone (which also drops its location data). */
 async function shrinkPhoto(file: Blob): Promise<string> {
   const bmp = await createImageBitmap(file);
   const scale = Math.min(1, 640 / Math.max(bmp.width, bmp.height));
@@ -121,8 +132,7 @@ async function shrinkPhoto(file: Blob): Promise<string> {
   return canvas.toDataURL('image/jpeg', 0.8);
 }
 
-function DreamPage({ dream, hasGoal, onGone, onBudget }: { dream: Dream; hasGoal: boolean; onGone: () => void; onBudget: () => void }) {
-  const [ask, setAsk] = useState(false);
+function PhotoSlot({ label, src, onPick }: { label: string; src: string | null | undefined; onPick: (url: string) => void | Promise<void> }) {
   const [error, setError] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   async function picked(e: React.ChangeEvent<HTMLInputElement>) {
@@ -130,18 +140,35 @@ function DreamPage({ dream, hasGoal, onGone, onBudget }: { dream: Dream; hasGoal
     e.target.value = '';
     if (!file) return;
     try {
-      await updateDream(dream.id, { photo: await shrinkPhoto(file) });
+      await onPick(await shrinkPhoto(file));
       setError(false);
     } catch {
       setError(true);
     }
   }
   return (
+    <div className="photo-slot">
+      <button type="button" onClick={() => picker.current?.click()}>
+        {src ? <img src={src} alt={label} /> : <span aria-hidden="true">📷</span>}
+        <small>{src ? `${label} · ${T().changePhoto}` : `${T().addPhoto}: ${label}`}</small>
+      </button>
+      {error && <p className="hint profile-error">{T().photoFailed}</p>}
+      <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => void picked(e)} />
+    </div>
+  );
+}
+
+function DreamPage({ dream, hasGoal, onGone, onBudget }: { dream: Dream; hasGoal: boolean; onGone: () => void; onBudget: () => void }) {
+  const [ask, setAsk] = useState(false);
+  return (
     <>
       {dream.doneOn && <div className="loan-party"><strong>{T().party}</strong><span>{T().doneOn(nice(dream.doneOn))}</span></div>}
       <section className="card">
         <h2>{dream.title}</h2>
-        {dream.photo && <img className="life-photo" src={dream.photo} alt={dream.title} />}
+        <div className="photo-pair">
+          <PhotoSlot label={T().dreamPhoto} src={dream.inspo} onPick={(inspo) => updateDream(dream.id, { inspo })} />
+          <PhotoSlot label={T().mePhoto} src={dream.photo} onPick={(photo) => updateDream(dream.id, { photo })} />
+        </div>
         <div className="me-stat"><span>{T().cost}</span><strong>{dream.costCentavos ? formatPeso(dream.costCentavos) : '—'}</strong></div>
         <div className="me-stat"><span>{T().date}</span><strong>{dream.targetDate ? nice(dream.targetDate) : '—'}</strong></div>
         {!dream.doneOn && dream.costCentavos != null &&
@@ -151,15 +178,10 @@ function DreamPage({ dream, hasGoal, onGone, onBudget }: { dream: Dream; hasGoal
             <button className="btn secondary wide" onClick={() => void dreamToGoal(dream)}>{T().makeGoal}</button>
           ))}
         {dream.doneOn ? (
-          <>
-            <button className="btn secondary wide" onClick={() => picker.current?.click()}>{dream.photo ? T().changePhoto : T().addPhoto}</button>
-            <button className="link" onClick={() => void updateDream(dream.id, { doneOn: null })}>{T().notYet}</button>
-          </>
+          <button className="link" onClick={() => void updateDream(dream.id, { doneOn: null })}>{T().notYet}</button>
         ) : (
           <button className="btn primary wide" onClick={() => void updateDream(dream.id, { doneOn: manilaDay() })}>{T().markDone}</button>
         )}
-        {error && <p className="hint profile-error">{T().photoFailed}</p>}
-        <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => void picked(e)} />
       </section>
       {ask ? (
         <div className="account-actions">
@@ -174,32 +196,12 @@ function DreamPage({ dream, hasGoal, onGone, onBudget }: { dream: Dream; hasGoal
   );
 }
 
-function Wheel({ now, before }: { now: Record<Area, number>; before?: Record<Area, number> }) {
-  const point = (i: number, r: number) => {
-    const a = (Math.PI * 2 * i) / AREAS.length - Math.PI / 2;
-    return [160 + Math.cos(a) * r, 140 + Math.sin(a) * r];
-  };
-  const shape = (s: Record<Area, number>) => AREAS.map((k, i) => point(i, s[k] * 9).join(',')).join(' ');
-  return (
-    <svg className="life-wheel" viewBox="0 0 320 280" role="img" aria-label={AREAS.map((a) => `${T().areas[a]} ${now[a]}`).join(', ')}>
-      {[30, 60, 90].map((r) => <polygon key={r} className="ring" points={AREAS.map((_, i) => point(i, r).join(',')).join(' ')} />)}
-      {before && <polygon className="before" points={shape(before)} />}
-      <polygon className="now" points={shape(now)} />
-      {AREAS.map((a, i) => {
-        const [x, y] = point(i, 108);
-        return <text key={a} x={x} y={y} textAnchor={x > 180 ? 'start' : x < 140 ? 'end' : 'middle'} dominantBaseline="middle">{T().areas[a]}</text>;
-      })}
-    </svg>
-  );
-}
-
-function AuditTab({ audits }: { audits: Audit[] }) {
+function AuditTab({ data, open }: { data: LifeData; open: (a: Area) => void }) {
   const [taking, setTaking] = useState(false);
   const [scores, setScores] = useState<Partial<Record<Area, number>>>({});
   const [focus, setFocus] = useState<Area | null>(null);
   const [step, setStep] = useState('');
-  const last = audits[audits.length - 1];
-  const before = audits[audits.length - 2];
+  const last = data.audits[data.audits.length - 1];
   const all = AREAS.every((a) => scores[a]);
   const lowest = all ? [...AREAS].sort((a, b) => scores[a]! - scores[b]!).slice(0, 3) : [];
 
@@ -242,18 +244,26 @@ function AuditTab({ audits }: { audits: Audit[] }) {
 
   return (
     <>
+      <p className="life-lead">{T().squaresLead}</p>
+      <div className="area-grid">
+        {AREAS.map((a, n) => (
+          <button key={a} className={`area-square tone${n % 6}`} onClick={() => open(a)}>
+            <span aria-hidden="true">{AREA_ICONS[a]}</span>
+            <strong>{T().areas[a]}</strong>
+            <small>{last ? T().outOf(last.scores[a]) : T().notScored}</small>
+          </button>
+        ))}
+      </div>
       {last ? (
-        <section className="card">
-          <h2>{T().myWheel(nice(last.date))}</h2>
-          <Wheel now={last.scores} before={before?.scores} />
-          {before && <p className="hint small">{T().dashed(nice(before.date))}</p>}
-          <div className="life-step"><strong>{T().focusOn(T().areas[last.focus])}</strong><span>{last.step}</span></div>
-          <p className="hint small">{T().next(nice(nextAudit(last.date)))}</p>
-        </section>
+        <div className="life-step">
+          <strong>{T().focusOn(T().areas[last.focus])}</strong>
+          <span>{last.step}</span>
+          <small>{T().next(nice(nextAudit(last.date)))}</small>
+        </div>
       ) : (
-        <section className="card"><h2>{T().auditTitle}</h2><p>{T().auditLead}</p></section>
+        <p className="hint">{T().auditLead}</p>
       )}
-      <button className="btn primary wide" onClick={() => setTaking(true)}>{last ? T().again : T().start}</button>
+      <button className="btn primary wide" onClick={() => { setTaking(true); window.scrollTo(0, 0); }}>{last ? T().again : T().start}</button>
     </>
   );
 }

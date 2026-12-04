@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db';
 import { basketScore, best, choices, deck, priced } from './games';
-import { LIFE_KEYS, addDream, dreamToGoal, nextAudit, readList, streak, type Dream } from './life';
+import { HEALTH_DAYS, LIFE_KEYS, addDream, ofTheDay, shiftDay, tickHealth, toggleActivity, type Activity, type HealthRun, dreamToGoal, nextAudit, readList, streak, type Dream } from './life';
 import type { CatalogItem } from './search';
 
 describe('my life', () => {
@@ -14,6 +14,24 @@ describe('my life', () => {
     const [d] = await readList<Dream>(LIFE_KEYS.dreams);
     await Promise.all([dreamToGoal(d), dreamToGoal(d)]);
     expect((await db.budgetGoals.toArray()).map((g) => [g.name, g.targetCentavos])).toEqual([['See Boracay', 1500000]]);
+  });
+  it('counts a health win on the seventh day, and takes it back if unticked', async () => {
+    for (let i = 0; i < HEALTH_DAYS; i++) await tickHealth('walk', shiftDay('2026-12-01', i));
+    await tickHealth('walk', '2026-12-20');
+    let [r] = await readList<HealthRun>(LIFE_KEYS.health);
+    expect([r.days.length, r.wins]).toEqual([7, 1]);
+    await tickHealth('walk', '2026-12-07');
+    [r] = await readList<HealthRun>(LIFE_KEYS.health);
+    expect([r.days.length, r.wins]).toEqual([6, 0]);
+  });
+  it('records an activity once a day and undoes it', async () => {
+    await toggleActivity('family', 'park', '2026-12-04');
+    await toggleActivity('family', 'park', '2026-12-05');
+    await toggleActivity('family', 'park', '2026-12-04');
+    expect((await readList<Activity>(LIFE_KEYS.activities)).map((a) => a.date)).toEqual(['2026-12-05']);
+  });
+  it('changes the verse each day', () => {
+    expect(ofTheDay([1, 2, 3], '2026-12-04')).not.toBe(ofTheDay([1, 2, 3], '2026-12-05'));
   });
   it('counts streaks', () => {
     expect(streak(['2026-12-02', '2026-12-03'], '2026-12-04')).toBe(2);

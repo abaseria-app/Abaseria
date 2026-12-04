@@ -4,7 +4,7 @@ import { saveGoal } from './budgetStore';
 import { db, getSetting, newUuid, setSetting } from './db';
 import { manilaDay } from './visits';
 
-export const LIFE_KEYS = { dreams: 'bucketList', audits: 'lifeAudits', habits: 'habits' } as const;
+export const LIFE_KEYS = { dreams: 'bucketList', audits: 'lifeAudits', habits: 'habits', faith: 'faithDays', thanks: 'gratitude', activities: 'lifeActivities', health: 'healthRuns' } as const;
 
 export interface Dream {
   id: string;
@@ -14,8 +14,10 @@ export interface Dream {
   targetDate: string | null;
   goalId: number | null;
   doneOn: string | null;
-  /** Small JPEG data URL. */
+  /** Me achieving it. Small JPEG data URL. */
   photo: string | null;
+  /** A picture of the dream itself. */
+  inspo?: string | null;
 }
 
 export const AREAS = ['faith', 'family', 'health', 'money', 'work', 'friends', 'fun', 'growth'] as const;
@@ -53,8 +55,8 @@ export async function changeList<T>(key: string, change: (list: T[]) => T[]): Pr
   });
 }
 
-export const addDream = (title: string, costCentavos: number | null, targetDate: string | null) =>
-  changeList<Dream>(LIFE_KEYS.dreams, (l) => [...l, { id: newUuid(), title: title.trim(), costCentavos, targetDate, goalId: null, doneOn: null, photo: null }]);
+export const addDream = (title: string, costCentavos: number | null, targetDate: string | null, inspo: string | null = null) =>
+  changeList<Dream>(LIFE_KEYS.dreams, (l) => [...l, { id: newUuid(), title: title.trim(), costCentavos, targetDate, goalId: null, doneOn: null, photo: null, inspo }]);
 export const updateDream = (id: string, patch: Partial<Dream>) => changeList<Dream>(LIFE_KEYS.dreams, (l) => l.map((d) => (d.id === id ? { ...d, ...patch } : d)));
 export const removeDream = (id: string) => changeList<Dream>(LIFE_KEYS.dreams, (l) => l.filter((d) => d.id !== id));
 
@@ -98,3 +100,51 @@ export const addHabit = (name: string) => changeList<Habit>(LIFE_KEYS.habits, (l
 export const toggleDay = (id: string, day: string) =>
   changeList<Habit>(LIFE_KEYS.habits, (l) => l.map((h) => (h.id === id ? { ...h, days: h.days.includes(day) ? h.days.filter((d) => d !== day) : [...h.days, day] } : h)));
 export const removeHabit = (id: string) => changeList<Habit>(LIFE_KEYS.habits, (l) => l.filter((h) => h.id !== id));
+
+// Life Audit pages ------------------------------------------------------------------------------------
+
+/** The same entry for everyone on a given day, moving to the next one each day. */
+export function ofTheDay<T>(list: T[], day: string): T {
+  return list[Math.floor(Date.parse(`${day}T00:00:00Z`) / 86_400_000) % list.length];
+}
+
+export const toggleFaithDay = (day: string) => changeList<string>(LIFE_KEYS.faith, (l) => (l.includes(day) ? l.filter((d) => d !== day) : [...l, day]));
+
+export interface Thanks {
+  date: string;
+  text: string;
+}
+export const addThanks = (text: string, date: string = manilaDay()) => changeList<Thanks>(LIFE_KEYS.thanks, (l) => [{ date, text: text.trim() }, ...l].slice(0, 200));
+
+/** Something done from a page's idea list. */
+export interface Activity {
+  area: Area;
+  idea: string;
+  date: string;
+}
+/** One tap records the idea for the day; a second tap the same day takes it back. */
+export const toggleActivity = (area: Area, idea: string, date: string) =>
+  changeList<Activity>(LIFE_KEYS.activities, (l) => {
+    const rest = l.filter((a) => !(a.area === area && a.idea === idea && a.date === date));
+    return rest.length < l.length ? rest : [...l, { area, idea, date }];
+  });
+
+export const HEALTH_DAYS = 7;
+export const HEALTH_KEYS = ['noSoda', 'noCandy', 'walk', 'gym', 'water', 'sleep'] as const;
+export interface HealthRun {
+  key: string;
+  days: string[];
+  /** Times all seven days were finished. */
+  wins: number;
+}
+/** Ticks or unticks today. The seventh tick counts a win. */
+export const tickHealth = (key: string, day: string) =>
+  changeList<HealthRun>(LIFE_KEYS.health, (l) => {
+    const run = l.find((r) => r.key === key) ?? { key, days: [], wins: 0 };
+    const on = run.days.includes(day);
+    if (!on && run.days.length >= HEALTH_DAYS) return l;
+    const days = on ? run.days.filter((d) => d !== day) : [...run.days, day];
+    const wins = Math.max(0, run.wins + (days.length === HEALTH_DAYS ? 1 : run.days.length === HEALTH_DAYS ? -1 : 0));
+    return [...l.filter((r) => r.key !== key), { key, days, wins }];
+  });
+export const restartHealth = (key: string) => changeList<HealthRun>(LIFE_KEYS.health, (l) => l.map((r) => (r.key === key ? { ...r, days: [] } : r)));
