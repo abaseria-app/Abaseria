@@ -962,3 +962,57 @@ button.cook-clip small { font-weight: 400; opacity: .75; }
 .me-badge.locked span { filter: grayscale(1); opacity: .45; }
 .me-mail { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .profile .soon-header { align-items: center; min-height: 64px; }
+
+/* My Life (Dec 4) */
+.life .soon-header, .games .soon-header { display: flex; justify-content: space-between; align-items: center; min-height: 64px; }
+.life-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.life-tabs button { min-height: 48px; padding: 4px; border-radius: 14px; border: 2px solid var(--purple); background: var(--card); color: var(--purple); font-weight: 700; font-size: .9rem; }
+.life-tabs button.on { background: var(--purple); color: #fff; }
+.life-lead { margin: 0; font-weight: 700; text-align: center; }
+.life-private { text-align: center; }
+.life-add { border: 2px dashed var(--purple); background: var(--card); }
+.life-form { display: flex; flex-direction: column; gap: 10px; }
+.life-form h2, .life-area h2 { margin: 0; }
+.life-form label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+.life-form input { min-height: 48px; font-size: 1rem; border: 2px solid var(--line); border-radius: var(--radius); padding: 0 12px; background: var(--card); width: 100%; box-sizing: border-box; }
+.life-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.life-photo { width: 100%; max-height: 300px; object-fit: cover; border-radius: var(--radius); }
+.life-scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.life-scale button { min-height: 44px; border-radius: 12px; border: 2px solid var(--line); background: var(--card); font-weight: 700; color: inherit; }
+.life-scale button.on { background: var(--purple); border-color: var(--purple); color: #fff; }
+.life-wheel { width: 100%; height: auto; }
+.life-wheel .ring { fill: none; stroke: var(--line); }
+.life-wheel .now { fill: var(--lilac); fill-opacity: .7; stroke: var(--purple); stroke-width: 2; }
+.life-wheel .before { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 5 4; }
+.life-wheel text { font-size: 12px; font-weight: 700; fill: currentColor; }
+.life-step { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: var(--radius); background: var(--lilac); overflow-wrap: anywhere; }
+.life-habit-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.life-habit-top h2 { margin: 0 0 8px; overflow-wrap: anywhere; min-width: 0; }
+.life-habit-top span { white-space: nowrap; font-weight: 700; color: var(--purple); }
+.life-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.life-week button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52px; padding: 0; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: inherit; }
+.life-week button.today { border-color: var(--purple); }
+.life-week button.on { background: var(--purple); border-color: var(--purple); color: #fff; }
+.life-remove { align-self: flex-start; margin-top: 6px; }
+
+/* Games (Dec 4) */
+.game-round, .game-end { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.game-round h2, .game-end h2 { margin: 0; overflow-wrap: anywhere; }
+.game-round p, .game-end p { margin: 0; }
+.game-round img, .game-round .game-nopic { width: 160px; height: 160px; object-fit: contain; background: #fff; border-radius: var(--radius); }
+.game-nopic { display: flex; align-items: center; justify-content: center; font-size: 2.4rem; }
+.game-options { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.game-options button { min-height: 56px; border-radius: 18px; border: 2px solid var(--purple); background: var(--card); color: var(--purple); font-size: 1.2rem; font-weight: 700; }
+.game-options button.right { background: #1f7a3d; border-color: #1f7a3d; color: #fff; }
+.game-options button.wrong { background: var(--red); border-color: var(--red); color: #fff; }
+.game-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.game-item { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 6px; border-radius: var(--radius); border: 2px solid var(--line); background: var(--card); color: inherit; }
+.game-item.on { border-color: var(--purple); background: var(--lilac); }
+.game-item img, .game-item .game-nopic { width: 100%; height: 72px; object-fit: contain; background: #fff; border-radius: 8px; }
+.game-item span { font-size: .75rem; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.game-item .game-nopic { display: flex; font-size: 2rem; }
+.game-item small { font-size: .7rem; color: var(--muted); }
+.game-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.game-cards button { aspect-ratio: 3 / 4; min-width: 0; padding: 4px; border-radius: var(--radius); border: 2px solid var(--purple); background: var(--purple); color: #fff; font-size: 2rem; font-weight: 800; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.game-cards button.up { background: #fff; }
+.game-cards img { width: 100%; height: 100%; object-fit: contain; }
