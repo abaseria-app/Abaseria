@@ -600,6 +600,9 @@ await refused('logged-out phone asks for invites', 'anon', null, `select * from 
 try { await asGuest(`insert into public.families (name) values ('Guest')`); fail++; console.log('FAIL guest starts a family was allowed'); }
 catch (e) { pass++; console.log('PASS guest starts a family ::', e.message); }
 await ok('owner answers', 'authenticated', U1, `update public.family_requests set status = 'added'`, (r) => (r.affectedRows ?? 0) === 1);
+await refused('member marks it bought', 'authenticated', U3, `update public.family_requests set status = 'bought'`);
+await ok('owner marks it bought', 'authenticated', U1, `update public.family_requests set status = 'bought' where status = 'added'`, (r) => (r.affectedRows ?? 0) === 1);
+await ok('member hears it was bought', 'authenticated', U3, `select label from public.family_requests where status = 'bought'`, (r) => r.rows.length === 1);
 await ok('member leaves', 'authenticated', U3, `delete from public.family_members`, (r) => (r.affectedRows ?? 0) === 1);
 await ok('...and reads nothing after', 'authenticated', U3, `select * from public.families`, (r) => r.rows.length === 0);
 await ok('...nor their old requests', 'authenticated', U3, `select * from public.family_requests`, (r) => r.rows.length === 0);

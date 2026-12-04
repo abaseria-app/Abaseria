@@ -2,9 +2,10 @@
 // account; invited emails read them and send requests. Nothing else leaves the phone. Young children don't get
 // accounts: their wishes are typed on the owner's phone and never uploaded.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { OUTBOX } from './cart';
 import { db, getSetting, setSetting } from './db';
-import { changeList } from './life';
-import { MAX_LABEL, MAX_QUANTITY, addToCurrent, currentList, listLines, sortLines } from './lists';
+import { changeList, readList } from './life';
+import { MAX_LABEL, MAX_QUANTITY, addToCurrent, currentList, lineKey, listLines, sortLines, type NewLine } from './lists';
 import { statusOf, syncPantry, withFill, type Level } from './pantry';
 import { getSupabase } from './supabase';
 
@@ -50,7 +51,7 @@ export interface Ask {
   label: string;
   quantity: number;
   pantry_key: string | null;
-  status: 'waiting' | 'added' | 'skipped';
+  status: 'waiting' | 'added' | 'skipped' | 'bought';
 }
 
 export const cleanEmail = (s: string) => {
@@ -104,6 +105,42 @@ export type FamilyView =
       joined: Family[];
     };
 
+/** Marks queued requests bought. Anything that doesn't go through stays queued for next time. */
+async function sendBought(who: Me): Promise<void> {
+  const queued = await readList<number>(OUTBOX);
+  if (!queued.length) return;
+  const r = await who.client.from('family_requests').update({ status: 'bought' }).in('id', queued).eq('status', 'added');
+  if (!r.error) await changeList<number>(OUTBOX, (q) => q.filter((id) => !queued.includes(id)));
+}
+
+const SEEN = 'familySeenBought';
+/** Things this person asked for that have been bought, not yet shown to them. */
+export async function unseenBought(): Promise<Ask[]> {
+  try {
+    const who = await me();
+    if (typeof who === 'string') return [];
+    const r = await who.client.from('family_requests').select('id, family_id, user_id, kind, label, quantity, pantry_key, status').eq('user_id', who.id).eq('status', 'bought').order('id', { ascending: false }).limit(10);
+    const seen = await readList<number>(SEEN);
+    return r.error ? [] : ((r.data ?? []) as Ask[]).filter((a) => !seen.includes(a.id));
+  } catch {
+    return [];
+  }
+}
+export const markSeen = (ids: number[]) => changeList<number>(SEEN, (l) => [...new Set([...l, ...ids])].slice(-200));
+
+/** Adds to the current list and remembers who asked, so they can be told when it's bought. */
+async function addAsked(line: NewLine, who: { askId?: number; kid?: string }): Promise<void> {
+  const done = await addToCurrent(line);
+  if (!done) return;
+  const key = lineKey({ barcode: line.barcode, label: line.label.trim().replace(/\s+/g, ' ') });
+  const found = (await db.listItems.where('listId').equals(done.list.id!).toArray()).find((l) => !l.checkedAt && lineKey(l) === key);
+  if (!found) return;
+  await db.listItems.update(found.id!, {
+    ...(who.askId != null ? { askIds: [...(found.askIds ?? []), who.askId] } : {}),
+    ...(who.kid ? { kids: [...new Set([...(found.kids ?? []), who.kid])] } : {}),
+  });
+}
+
 /** Copies the list and pantry up, if this phone shares and something changed. */
 export async function publish(): Promise<void> {
   try {
@@ -111,6 +148,7 @@ export async function publish(): Promise<void> {
     if (!owner) return;
     const who = await me();
     if (typeof who === 'string' || who.id !== owner) return;
+    await sendBought(who);
     const copy = await snapshot();
     const sent = JSON.stringify(copy);
     if (sent === (await getSetting(SENT))) return;
@@ -185,7 +223,7 @@ const answer = (id: number, status: 'added' | 'skipped') => change((m) => m.clie
 
 export async function accept(a: Pick<Ask, 'id' | 'label' | 'quantity'>, from: string): Promise<boolean> {
   if (!(await answer(a.id, 'added'))) return false;
-  await addToCurrent({ label: a.label, quantity: a.quantity, note: from, source: 'typed' });
+  await addAsked({ label: a.label, quantity: a.quantity, note: from, source: 'typed' }, { askId: a.id });
   await publish();
   return true;
 }
@@ -218,5 +256,5 @@ export async function acceptWish(w: Wish): Promise<void> {
     taken = l.some((x) => x.id === w.id);
     return l.filter((x) => x.id !== w.id);
   });
-  if (taken) await addToCurrent({ label: w.label, note: w.kid, source: 'typed' });
+  if (taken) await addAsked({ label: w.label, note: w.kid, source: 'typed' }, { kid: w.kid });
 }
