@@ -170,7 +170,7 @@ export function computeResults(rows: Record<string, string>[]): TestResults {
   };
 }
 
-export async function exportCsvFiles(): Promise<'shared' | 'downloaded'> {
+export async function exportCsvFiles(): Promise<'shared' | 'downloaded' | 'cancelled'> {
   const [trips, items, events] = await Promise.all([db.trips.toArray(), db.items.toArray(), db.events.toArray()]);
   const tripCsv = toCsv(buildTripRows(trips, items, events) as unknown as Record<string, unknown>[], TRIP_HEADERS);
   const eventCsv = toCsv(
@@ -195,13 +195,13 @@ export async function exportCsvFiles(): Promise<'shared' | 'downloaded'> {
 }
 
 /** The phone's share sheet when it can share files, otherwise a download for each file. */
-export async function shareOrDownload(files: File[], title: string): Promise<'shared' | 'downloaded'> {
+export async function shareOrDownload(files: File[], title: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
   if (navigator.canShare?.({ files })) {
     try {
       await navigator.share({ files, title });
       return 'shared';
     } catch (e) {
-      if ((e as Error).name === 'AbortError') return 'shared';
+      if ((e as Error).name === 'AbortError') return 'cancelled';
     }
   }
   for (const f of files) {

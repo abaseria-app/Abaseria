@@ -1,0 +1,11 @@
+// Short retellings for My Life → Faith, written for Abaseria in our own words, with where to read the original.
+export const STORIES: { title: string; ref: string; text: string }[] = [
+  { title: 'Five loaves, two fish', ref: 'John 6:1–14', text: 'A huge crowd was hungry and the disciples saw no way to feed them. One boy offered his small lunch. Jesus gave thanks, shared it out, and there were baskets left over. What small thing can you offer today?' },
+  { title: 'The widow’s two coins', ref: 'Mark 12:41–44', text: 'Rich people dropped large gifts into the temple box. A poor widow put in two tiny coins. Jesus said she had given more than all of them, because she gave from the little she had.' },
+  { title: 'The good Samaritan', ref: 'Luke 10:25–37', text: 'A man lay hurt on the road and two people walked past. The one who stopped was a stranger nobody expected. He cleaned the wounds, brought him to an inn and paid. Who needs you to stop today?' },
+  { title: 'The house on the rock', ref: 'Matthew 7:24–27', text: 'Two men built houses. One built on rock, one on sand. The same rain and flood hit both, and only the house on rock stayed standing. Good habits are slow to build and hold when the storm comes.' },
+  { title: 'The three servants', ref: 'Matthew 25:14–30', text: 'A master trusted three servants with money before a long trip. Two put it to work and grew it. One buried his out of fear. The master praised the two who tried. What have you been given to grow?' },
+  { title: 'David and Goliath', ref: '1 Samuel 17', text: 'Soldiers were too afraid to face a giant. A young shepherd stepped up with a sling and five stones, trusting God more than his own size. Name your giant, then take the first step.' },
+  { title: 'The son who came home', ref: 'Luke 15:11–32', text: 'A son took his share, left, and spent everything. Ashamed, he walked home hoping to be hired as a worker. His father saw him far off, ran to meet him and threw a feast. It’s never too late to come home.' },
+  { title: 'Ruth stays', ref: 'Ruth 1', text: 'Naomi had lost her husband and sons and told her daughters-in-law to go back to their families. Ruth chose to stay and care for her. That loyalty changed both their lives.' },
+];
