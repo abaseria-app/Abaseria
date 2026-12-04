@@ -1075,3 +1075,32 @@ button.cook-clip small { font-weight: 400; opacity: .75; }
 .level-grid .locked { border-color: var(--line); color: var(--muted); }
 .game-verdict { font-weight: 800; color: var(--purple); }
 .game-cards.many { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+
+/* Family */
+.family .soon-header { display: flex; justify-content: space-between; align-items: center; min-height: 64px; }
+.family-ask { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.family-ask span { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.family-ask small { color: var(--muted); }
+.family-ask .btn { min-height: 40px; padding: 6px 10px; width: auto; }
+.family-done { text-decoration: line-through; opacity: .6; }
+.family .chip.on { background: var(--purple); color: #fff; }
+
+/* Red until it's in the cart, green once it is */
+.list-line.to-buy { border-left: 6px solid var(--red); }
+.list-line.to-buy.extra { border-left-style: dashed; }
+.list-line.done { opacity: 1; background: #e3f4e8; border-left: 6px solid #1f7a3d; color: #14351f; }
+.list-line.done .list-label { text-decoration: none; }
+.list-line.done small { color: #3c5a46; }
+.list-state { font-size: .75rem; font-weight: 700; color: var(--red); }
+.list-line.done .list-state { color: #1f7a3d; }
+.family-line { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; padding: 8px 10px; border-radius: 10px; background: var(--card); border-left: 6px solid var(--red); }
+.family-line span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.family-line small { font-weight: 700; color: var(--red); }
+.family-line.got { background: #e3f4e8; border-left-color: #1f7a3d; color: #14351f; }
+.family-line.got small { color: #1f7a3d; }
+.family-got { color: #1f7a3d; }
+.family-news { position: fixed; z-index: 50; left: 12px; right: 12px; bottom: 96px; max-height: 60vh; overflow: auto; padding: 16px; border-radius: 18px; background: #e3f4e8; color: #14351f; border: 2px solid #1f7a3d; box-shadow: var(--shadow-card); font-weight: 700; }
+.family-news p { margin: 0 0 10px; overflow-wrap: anywhere; }
+.shop-list-link { margin: 8px 0; }
+.btn.shop-list-link { border-color: var(--red); }
+.btn.shop-list-link.got { border-color: #1f7a3d; background: #e3f4e8; color: #14351f; }

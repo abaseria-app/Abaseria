@@ -566,5 +566,50 @@ catch (e) { pass++; console.log('PASS guest joins a ranking ::', e.message); }
 await ok('shopper updates their own', 'authenticated', U3, `update public.game_progress set level = 9, points = 800`, (r) => (r.affectedRows ?? 0) === 1);
 await ok('shopper leaves', 'authenticated', U3, `delete from public.game_progress`, (r) => (r.affectedRows ?? 0) === 1);
 
+// 028: family sharing. U1 owns; U3 is invited by email; UP is a stranger.
+async function asEmail(uid, email, sql) {
+  await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${uid}', false);
+                 select set_config('request.jwt.claims', '{"sub":"${uid}","email":"${email}"}', false); set role authenticated;`);
+  try { return await db.query(sql); }
+  finally { await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false); select set_config('request.jwt.claims', '', false);`); }
+}
+const tryEmail = async (uid, email, sql) => { try { return await asEmail(uid, email, sql); } catch { return null; } };
+await ok('shopper starts a family', 'authenticated', U1, `insert into public.families (name) values ('Santos')`);
+const fam = (await one(`select id from public.families`)).id;
+await refused('a second family for the same owner', 'authenticated', U1, `insert into public.families (name) values ('Again')`);
+await ok('owner invites by email', 'authenticated', U1, `insert into public.family_members (family_id, email, name) values ('${fam}', 'lola@example.com', 'Lola')`);
+await refused('invite sets someone’s account directly', 'authenticated', U1, `insert into public.family_members (family_id, email, name, user_id) values ('${fam}', 'x@example.com', 'X', '${UP}')`);
+await refused('stranger invites into the family', 'authenticated', UP, `insert into public.family_members (family_id, email, name) values ('${fam}', 'me@example.com', 'Me')`);
+await ok('owner shares the list', 'authenticated', U1, `update public.families set list = '[{"label":"Toyo"}]', shared_at = now()`, (r) => (r.affectedRows ?? 0) === 1);
+check('invited but not joined reads nothing', (await tryEmail(U3, 'lola@example.com', `select * from public.families`))?.rows.length === 0);
+check('invited email sees the invitation', (await tryEmail(U3, 'lola@example.com', `select * from public.family_invites()`))?.rows.length === 1);
+check('another email sees none', (await tryEmail(UP, 'other@example.com', `select * from public.family_invites()`))?.rows.length === 0);
+check('another email can’t join', (await tryEmail(UP, 'other@example.com', `select public.family_join('${fam}') j`))?.rows[0]?.j === false);
+check('invited email joins', (await tryEmail(U3, 'lola@example.com', `select public.family_join('${fam}') j`))?.rows[0]?.j === true);
+await ok('member reads the shared list', 'authenticated', U3, `select list from public.families`, (r) => r.rows.length === 1);
+await refused('member changes the list', 'authenticated', U3, `update public.families set list = '[]'`);
+await refused('member deletes the family', 'authenticated', U3, `delete from public.families`);
+await ok('member asks for something', 'authenticated', U3, `insert into public.family_requests (family_id, kind, label) values ('${fam}', 'want', 'Gatas')`);
+await refused('member approves their own', 'authenticated', U3, `update public.family_requests set status = 'added'`);
+await refused('stranger asks', 'authenticated', UP, `insert into public.family_requests (family_id, kind, label) values ('${fam}', 'want', 'Spam')`);
+await ok('stranger sees no family', 'authenticated', UP, `select * from public.families`, (r) => r.rows.length === 0);
+await ok('...or members', 'authenticated', UP, `select * from public.family_members`, (r) => r.rows.length === 0);
+await ok('...or requests', 'authenticated', UP, `select * from public.family_requests`, (r) => r.rows.length === 0);
+await refused('logged-out phone reads families', 'anon', null, `select * from public.families`);
+await refused('logged-out phone asks for invites', 'anon', null, `select * from public.family_invites()`);
+try { await asGuest(`insert into public.families (name) values ('Guest')`); fail++; console.log('FAIL guest starts a family was allowed'); }
+catch (e) { pass++; console.log('PASS guest starts a family ::', e.message); }
+await ok('owner answers', 'authenticated', U1, `update public.family_requests set status = 'added'`, (r) => (r.affectedRows ?? 0) === 1);
+await refused('member marks it bought', 'authenticated', U3, `update public.family_requests set status = 'bought'`);
+await ok('owner marks it bought', 'authenticated', U1, `update public.family_requests set status = 'bought' where status = 'added'`, (r) => (r.affectedRows ?? 0) === 1);
+await ok('member hears it was bought', 'authenticated', U3, `select label from public.family_requests where status = 'bought'`, (r) => r.rows.length === 1);
+await ok('member leaves', 'authenticated', U3, `delete from public.family_members`, (r) => (r.affectedRows ?? 0) === 1);
+await ok('...and reads nothing after', 'authenticated', U3, `select * from public.families`, (r) => r.rows.length === 0);
+await ok('...nor their old requests', 'authenticated', U3, `select * from public.family_requests`, (r) => r.rows.length === 0);
+await db.exec(`insert into public.family_members (family_id, email, name) select '${fam}', 'm' || g || '@example.com', 'M' from generate_series(1, 10) g`);
+await refused('11th member', 'authenticated', U1, `insert into public.family_members (family_id, email, name) values ('${fam}', 'more@example.com', 'More')`);
+await ok('owner ends the family', 'authenticated', U1, `delete from public.families`, (r) => (r.affectedRows ?? 0) === 1);
+await ok('...everything goes with it', 'postgres', null, `select (select count(*) from public.family_members)::int + (select count(*) from public.family_requests)::int n`, (r) => r.rows[0]?.n === 0);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

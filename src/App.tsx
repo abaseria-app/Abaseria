@@ -21,6 +21,8 @@ import { Profile } from './screens/Profile';
 import { Pantry } from './screens/Pantry';
 import { MyLife } from './screens/MyLife';
 import { Games } from './screens/Games';
+import { Family } from './screens/Family';
+import { FamilyNews } from './components/FamilyNews';
 import { QuestionFlow } from './components/QuestionFlow';
 import { markShown, recordVisit, type QuestionSet } from './lib/visits';
 import type { CategoryId } from './lib/categories';
@@ -29,7 +31,7 @@ import { NoticeBanner } from './components/NoticeBanner';
 import { dismissNotice, loadNotices, type Notice } from './lib/notices';
 import { LOGIN_REQUIRED, initAuth, onAccountChange, readReturn, savedAccount, type Account } from './lib/auth';
 
-type Route = 'loading' | 'login' | 'explore' | 'home' | 'start' | 'shop' | 'cashier' | 'settings' | 'ocrcheck' | 'results' | 'search' | 'soon' | 'profile' | 'recipe' | 'list' | 'feedback' | 'pantry' | 'life' | 'games';
+type Route = 'loading' | 'login' | 'explore' | 'home' | 'start' | 'shop' | 'cashier' | 'settings' | 'ocrcheck' | 'results' | 'search' | 'soon' | 'profile' | 'recipe' | 'list' | 'feedback' | 'pantry' | 'life' | 'games' | 'family';
 /** Screens a back button can return to. */
 type Base = 'explore' | 'home';
 
@@ -60,7 +62,7 @@ export default function App() {
   const [exploreTab, setExploreTab] = useState<ExploreTab>('products');
   const [exploreVisit, setExploreVisit] = useState(0);
   // Where the shopping list's Back goes: Explore, the recipe it was opened from, or Search.
-  const [listBack, setListBack] = useState<'explore' | 'recipe' | 'search'>('explore');
+  const [listBack, setListBack] = useState<'explore' | 'recipe' | 'search' | 'shop'>('explore');
   // Profile questions due on this visit (2nd: about you, 3rd: household). Counted when the app comes to the front.
   const [due, setDue] = useState<{ id: string; set: QuestionSet | null } | null>(null);
   const accountId = account?.id;
@@ -179,6 +181,7 @@ export default function App() {
     onPantry: () => setRoute('pantry'),
     onLife: () => setRoute('life'),
     onGames: () => setRoute('games'),
+    onFamily: () => setRoute('family'),
     onProfile: () => setRoute('profile'),
     onCommunity: () => openSoon('community'),
     onFeedback: () => {
@@ -222,6 +225,7 @@ export default function App() {
   );
   return (
     <>
+      <FamilyNews screen={route} />
       {banner}
       {screen()}
       {questions}
@@ -258,7 +262,7 @@ export default function App() {
             }}
             onCart={openCart}
             onTrip={() => setRoute('shop')}
-            more={{ onLife: moreActions.onLife, onGames: moreActions.onGames, onPantry: moreActions.onPantry, onProfile: moreActions.onProfile, onCommunity: moreActions.onCommunity, onFeedback: moreActions.onFeedback }}
+            more={{ onLife: moreActions.onLife, onGames: moreActions.onGames, onFamily: moreActions.onFamily, onPantry: moreActions.onPantry, onProfile: moreActions.onProfile, onCommunity: moreActions.onCommunity, onFeedback: moreActions.onFeedback }}
           />
         );
       case 'soon':
@@ -267,6 +271,8 @@ export default function App() {
         return <Pantry onExplore={() => openExplore('products')} onCart={openCart} more={moreActions} />;
       case 'life':
         return <MyLife onExplore={() => openExplore('products')} onCart={openCart} more={moreActions} />;
+      case 'family':
+        return <Family onExplore={() => openExplore('products')} onCart={openCart} more={moreActions} />;
       case 'games':
         return <Games onExplore={() => openExplore('products')} onCart={openCart} more={moreActions} />;
       case 'profile':
@@ -330,6 +336,10 @@ export default function App() {
             }}
             onHome={() => {
               openExplore('products');
+            }}
+            onList={() => {
+              setListBack('shop');
+              setRoute('list');
             }}
             onCancelled={() => {
               setStartCapture(null);

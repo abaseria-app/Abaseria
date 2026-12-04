@@ -42,6 +42,13 @@ export interface ListItem {
   note: string | null;
   source: ListSource;
   checkedAt: string | null;
+  /** The trip and cart row that turned this line green. */
+  tripId?: number | null;
+  tripItemId?: number | null;
+  /** Family requests and children who asked for this line, and when the news of buying it was queued. */
+  askIds?: number[];
+  kids?: string[];
+  toldAt?: string | null;
   /** Set when there's still some at home, so it isn't bought this time. */
   onStock?: string | null;
   createdAt: string;
