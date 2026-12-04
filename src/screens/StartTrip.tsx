@@ -14,6 +14,7 @@ import {
   type Position,
   type RankedBranch,
 } from '../lib/location';
+import { directoryMatches, loadDirectory, type DirectoryStore } from '../lib/directory';
 
 interface Props {
   testMode: boolean;
@@ -33,6 +34,8 @@ export function StartTrip({ testMode, onStarted, onBack }: Props) {
   const [chosen, setChosen] = useState<Branch | null>(null);
   const addedUuid = useRef<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [directory, setDirectory] = useState<DirectoryStore[]>([]);
+  const [query, setQuery] = useState('');
 
   const [adding, setAdding] = useState(false);
   const [addChain, setAddChain] = useState<string | null>(null);
@@ -50,7 +53,9 @@ export function StartTrip({ testMode, onStarted, onBack }: Props) {
     (async () => {
       const list = await branchesByRecent();
       setBranches(list);
-      if (list.length === 0) setAdding(true);
+      const dir = await loadDirectory();
+      setDirectory(dir);
+      if (list.length === 0 && dir.length === 0) setAdding(true);
       setTester((await getSetting('lastTester')) ?? '');
     })();
     getPosition().then(({ pos, status }) => {
@@ -124,6 +129,20 @@ export function StartTrip({ testMode, onStarted, onBack }: Props) {
     setSavedNote(pin ? null : S.start.noCoordsSaved);
   }
 
+  const offered = useMemo(() => directoryMatches(directory, branches ?? [], pos, query), [directory, branches, pos, query]);
+
+  async function pickFromDirectory(s: DirectoryStore) {
+    if (!branches) return;
+    const b: Branch = { uuid: newUuid(), chain: s.chain, name: s.name, lat: s.lat, lng: s.lng, createdAt: new Date().toISOString() };
+    b.id = await db.branches.add(b);
+    await logEvent('branch_added', null, { branch_uuid: b.uuid, chain: b.chain, pinned: true, location: loc, source: 'directory' });
+    addedUuid.current = b.uuid;
+    setBranches([b, ...branches]);
+    setChosen(b);
+    setQuery('');
+    setSavedNote(null);
+  }
+
   async function start() {
     if (!selected) return;
     // A branch saved without coordinates gets pinned by the first trip that has a good reading there.
@@ -172,7 +191,7 @@ export function StartTrip({ testMode, onStarted, onBack }: Props) {
 
   const status = (() => {
     if (!branches) return null;
-    if (branches.length === 0) return S.start.firstStore;
+    if (branches.length === 0) return directory.length ? S.start.firstFromList : S.start.firstStore;
     if (loc === 'pending') return S.start.locating;
     if (loc === 'denied') return S.start.locationDenied;
     if (loc === 'rough') return S.start.locationRough;
@@ -227,6 +246,33 @@ export function StartTrip({ testMode, onStarted, onBack }: Props) {
           </ul>
           {hidden > 0 && (
             <button className="link" onClick={() => setShowAll(true)}>{S.start.moreStores(hidden)}</button>
+          )}
+          {directory.length > 0 && (
+            <section className="directory">
+              <label className="field">
+                <span className="label">{S.start.findLabel}</span>
+                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={S.start.findPlaceholder} autoComplete="off" />
+              </label>
+              {offered.length > 0 && !query.trim() && <p className="label">{S.start.listNearby}</p>}
+              {query.trim() && offered.length === 0 && <p className="hint">{S.start.findNone}</p>}
+              <ul className="branch-list">
+                {offered.map(({ store: s, meters }) => (
+                  <li key={`${s.chain}|${s.name}`}>
+                    <button className="branch-row" onClick={() => pickFromDirectory(s)}>
+                      <span>
+                        {branchLabel(s)}
+                        {s.city && !s.name.includes(s.city) ? `, ${s.city}` : ''}
+                      </span>
+                      {meters != null && <small>{formatDistance(meters)}</small>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="hint small">
+                {S.start.listCredit}{' '}
+                <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>
+              </p>
+            </section>
           )}
           <button className={`chip ghost add-store ${suggestion.reason === 'none-near' ? 'on' : ''}`} onClick={openAdd}>
             {S.start.addStore}
