@@ -72,7 +72,7 @@ function ChallengePage({ at, goal, go, today }: { at: Extract<IponPage, { page: 
   const done = new Set(c?.done ?? []);
   const total = sumTiles(tiles);
   return (
-    <>
+    <div className="ipon-page">
       <button className="link plan-back" onClick={() => go({ page: 'list' })}>{T.back}</button>
       <h2 className="plan-title">{info?.title ?? goal?.name}</h2>
       {info && <p>{info.how}</p>}
@@ -104,7 +104,7 @@ function ChallengePage({ at, goal, go, today }: { at: Extract<IponPage, { page: 
           {T.quit}
         </button>
       )}
-    </>
+    </div>
   );
 }
 
@@ -139,7 +139,7 @@ function SnowballPage({ go, bills, due, onAddDebt, onPay }: Props) {
   const focusDue = focus && due.find((d) => d.bill.id === focus.bill.id && d.paidExpenseId == null);
   const total = plan.debts.reduce((s, d) => s + d.owed, 0);
   return (
-    <>
+    <div className="ipon-page">
       <button className="link plan-back" onClick={() => go({ page: 'list' })}>{T.back}</button>
       <h2 className="plan-title">{T.snow.title}</h2>
       <p>{T.snow.how}</p>
@@ -183,6 +183,6 @@ function SnowballPage({ go, bills, due, onAddDebt, onPay }: Props) {
       {left.length > 0 && <p className="hint small">{T.snow.leftOut(left.map((b) => b.name).join(', '))}</p>}
       <button className="btn secondary wide-top" onClick={onAddDebt}>{T.snow.add}</button>
       <p className="hint small">{T.snow.note}</p>
-    </>
+    </div>
   );
 }

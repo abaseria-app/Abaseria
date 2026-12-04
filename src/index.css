@@ -902,3 +902,17 @@ button.cook-clip small { font-weight: 400; opacity: .75; }
 .challenge-grid { grid-auto-rows: 1fr; }
 .challenge-square { aspect-ratio: auto; min-height: 108px; overflow-wrap: anywhere; }
 .challenge-square:has(span) small { display: none; }
+
+/* Challenge and snowball pages: tight enough for one phone screen where the content allows */
+.ipon-page { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ipon-page p, .ipon-page .plan-title { margin: 0; }
+.ipon-page .plan-back { align-self: flex-start; min-height: 36px; }
+.ipon-page p { font-size: .9rem; line-height: 1.35; overflow-wrap: anywhere; }
+.ipon-page .plan-free { padding: 10px 14px; gap: 2px; }
+.ipon-page .plan-free strong { font-size: 1.7rem; }
+.ipon-page .tile-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.ipon-page .tile-grid button { border-radius: 10px; font-size: .72rem; }
+.ipon-page .tile-grid button.on { font-size: 1.1rem; }
+.ipon-page .snow-list { margin: 0; gap: 6px; }
+.ipon-page .snow-list li { padding: 8px 12px; }
+.ipon-page .btn { min-height: 48px; margin: 0; }
