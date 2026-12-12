@@ -10,3 +10,7 @@ alter table public.recipes add constraint recipes_extra_categories_check check (
 
 alter table public.recipes drop constraint if exists recipes_diets_check;
 alter table public.recipes add constraint recipes_diets_check check (diets <@ array['keto','vegan','vegetarian','high_protein','pescatarian','dairy_free']::text[]);
+
+-- 021 lists the recipe columns the app may read one by one, so the new ones need their own grants.
+grant select (cuisine, extra_categories) on public.recipes to anon, authenticated;
+grant insert (cuisine, extra_categories), update (cuisine, extra_categories) on public.recipes to authenticated;
