@@ -23,7 +23,7 @@ export const RECIPE_CATEGORIES = ['chicken', 'pork', 'beef', 'fish', 'seafoods',
 export type RecipeCategory = (typeof RECIPE_CATEGORIES)[number];
 export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snacks', 'dessert'] as const;
 export type MealType = (typeof MEAL_TYPES)[number];
-export const DIETS = ['keto', 'vegan', 'vegetarian', 'high_protein'] as const;
+export const DIETS = ['keto', 'vegan', 'vegetarian', 'pescatarian', 'dairy_free', 'high_protein'] as const;
 export type Diet = (typeof DIETS)[number];
 /** Cooking time bands, in minutes: [min, max) with null for open-ended. */
 export const TIME_BANDS = { any: [0, null], under15: [0, 15], '15to30': [15, 30], '30to60': [30, 60], over60: [60, null] } as const;
@@ -88,6 +88,10 @@ export interface Recipe {
   titleTl: string | null;
   summaryEn: string | null;
   category: RecipeCategory;
+  /** Other shelves this recipe also shows under (030): a chicken pasta sits in Chicken and in Pasta. Missing on copies saved before it. */
+  extraCategories?: RecipeCategory[];
+  /** One cuisine, e.g. Filipino or Korean (030). */
+  cuisine?: string | null;
   mealTypes: MealType[];
   diets: Diet[];
   prepMin: number;
@@ -376,7 +380,7 @@ export function filterRecipes(recipes: Recipe[], f: RecipeFilters, sort: RecipeS
   const words = fold(f.text).split(' ').filter(Boolean);
   const [min, max] = TIME_BANDS[f.time];
   const out = recipes.filter((r) => {
-    if (f.category && r.category !== f.category) return false;
+    if (f.category && r.category !== f.category && !r.extraCategories?.includes(f.category)) return false;
     if (f.meal && !r.mealTypes.includes(f.meal)) return false;
     if (f.diet && !r.diets.includes(f.diet)) return false;
     const t = totalMinutes(r);
@@ -412,6 +416,8 @@ export interface RecipeRow {
   title_tl: string | null;
   summary_en: string | null;
   category: string;
+  extra_categories?: string[] | null;
+  cuisine?: string | null;
   meal_types: string[] | null;
   diets: string[] | null;
   prep_min: number;
@@ -487,6 +493,8 @@ export function buildBook(recipes: RecipeRow[], ingredients: IngredientRow[], im
         titleTl: r.title_tl,
         summaryEn: r.summary_en,
         category: r.category as RecipeCategory,
+        extraCategories: (r.extra_categories ?? []).filter((c): c is RecipeCategory => only(RECIPE_CATEGORIES, c)),
+        cuisine: r.cuisine ?? null,
         mealTypes: (r.meal_types ?? []).filter((m): m is MealType => only(MEAL_TYPES, m)),
         diets: (r.diets ?? []).filter((d): d is Diet => only(DIETS, d)),
         prepMin: r.prep_min,
@@ -562,9 +570,11 @@ export async function loadRecipeBook(): Promise<{ state: BookState; book: Recipe
     const columns = 'id, slug, title_en, title_tl, summary_en, category, meal_types, diets, prep_min, cook_min, servings, youtube_id, image_path, steps, tips_en, nutrition, nutrition_source, sponsor, published_at, recipe_ingredients(position, grp, display_text, qty, unit, ingredient_id, optional)';
     const readRecipes = (cols: string) =>
       client.from('recipes').select(cols).eq('status', 'published').order('published_at', { ascending: false }).limit(500).retry(false).abortSignal(ctrl.signal);
+    const withTikTok = (cols: string) => readRecipes(`tiktok_url, ${cols}`).then((r) => (r.error?.message.includes('tiktok_url') ? readRecipes(cols) : r));
     const [recipes, ingredients] = await Promise.all([
       // A database without 026 (the live one, until it's added) has no tiktok_url: ask again without it.
-      readRecipes(`tiktok_url, ${columns}`).then((r) => (r.error?.message.includes('tiktok_url') ? readRecipes(columns) : r)),
+      // 030 adds extra_categories and cuisine: a database without it is asked again without them.
+      withTikTok(`extra_categories, cuisine, ${columns}`).then((r) => (r.error?.message.match(/extra_categories|cuisine/) ? withTikTok(columns) : r)),
       client
         .from('ingredients')
         .select('id, name_en, name_tl, pricing_basis, unit_kind, is_pantry_staple, grams_per_cup, aliases, ingredient_products(is_default, is_sponsored, products(barcode, name))')
