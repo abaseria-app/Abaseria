@@ -25,6 +25,7 @@ export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snacks', 'dessert'] 
 export type MealType = (typeof MEAL_TYPES)[number];
 export const DIETS = ['keto', 'vegan', 'vegetarian', 'pescatarian', 'dairy_free', 'high_protein'] as const;
 export type Diet = (typeof DIETS)[number];
+export const CUISINES = ['Filipino', 'Chinese', 'Japanese', 'Korean', 'Thai', 'Indian', 'Italian', 'Spanish', 'American', 'Mexican', 'Middle Eastern', 'Southeast Asian', 'European', 'Other'] as const;
 /** Cooking time bands, in minutes: [min, max) with null for open-ended. */
 export const TIME_BANDS = { any: [0, null], under15: [0, 15], '15to30': [15, 30], '30to60': [30, 60], over60: [60, null] } as const;
 export type TimeBand = keyof typeof TIME_BANDS;
@@ -365,13 +366,15 @@ export interface RecipeFilters {
   category: RecipeCategory | null;
   meal: MealType | null;
   diet: Diet | null;
+  /** One of CUISINES, or null for any. */
+  cuisine: string | null;
   time: TimeBand;
   /** Most it may cost to buy, in centavos. Recipes without a shown cost drop out when set. */
   budget: number | null;
   savedOnly: boolean;
 }
 
-export const NO_RECIPE_FILTERS: RecipeFilters = { text: '', category: null, meal: null, diet: null, time: 'any', budget: null, savedOnly: false };
+export const NO_RECIPE_FILTERS: RecipeFilters = { text: '', category: null, meal: null, diet: null, cuisine: null, time: 'any', budget: null, savedOnly: false };
 
 export const totalMinutes = (r: Pick<Recipe, 'prepMin' | 'cookMin'>) => r.prepMin + r.cookMin;
 
@@ -383,6 +386,7 @@ export function filterRecipes(recipes: Recipe[], f: RecipeFilters, sort: RecipeS
     if (f.category && r.category !== f.category && !r.extraCategories?.includes(f.category)) return false;
     if (f.meal && !r.mealTypes.includes(f.meal)) return false;
     if (f.diet && !r.diets.includes(f.diet)) return false;
+    if (f.cuisine && r.cuisine !== f.cuisine) return false;
     const t = totalMinutes(r);
     if (t < min || (max != null && t >= max)) return false;
     if (f.savedOnly && !saved.has(r.slug)) return false;
