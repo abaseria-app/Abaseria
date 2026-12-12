@@ -6,6 +6,7 @@ import { loadPhoneCatalog, loadSharedCatalog, mergeCatalogs } from '../lib/catal
 import { dayOf, storesIn, type CatalogItem } from '../lib/search';
 import {
   BUDGETS,
+  CUISINES,
   DIETS,
   MEAL_TYPES,
   NO_RECIPE_FILTERS,
@@ -155,6 +156,7 @@ export function RecipesPanel({ onOpen }: { onOpen: (slug: string) => void }) {
       <div className="recipe-filters">
         <Select label={S.recipes.meal} value={filters.meal ?? ''} onChange={(v) => set('meal', (v || null) as MealType | null)} options={[['', S.recipes.anyMeal], ...MEAL_TYPES.map((m) => [m, S.recipes.meals[m]] as [string, string])]} />
         <Select label={S.recipes.diet} value={filters.diet ?? ''} onChange={(v) => set('diet', (v || null) as Diet | null)} options={[['', S.recipes.anyDiet], ...DIETS.map((d) => [d, S.recipes.diets[d]] as [string, string])]} />
+        <Select label={S.recipes.cuisine} value={filters.cuisine ?? ''} onChange={(v) => set('cuisine', v || null)} options={[['', S.recipes.anyCuisine], ...CUISINES.map((c) => [c, S.recipes.cuisines[c] ?? c] as [string, string])]} />
         <Select label={S.recipes.time} value={filters.time} onChange={(v) => set('time', v as TimeBand)} options={(Object.keys(TIME_BANDS) as TimeBand[]).map((t) => [t, S.recipes.times[t]])} />
         <Select
           label={S.recipes.budgetLabel}
