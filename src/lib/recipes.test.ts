@@ -219,6 +219,10 @@ describe('list', () => {
     const f = (over = {}) => filterRecipes([a, b], { ...NO_RECIPE_FILTERS, ...over }, 'newest', costs, new Set(['b'])).map((r) => r.slug);
     expect(f()).toEqual(['b', 'a']);
     expect(f({ category: 'vegetables' })).toEqual(['b']);
+    // A chicken pasta is filed under Chicken and also shows under Pasta.
+    const g = { ...a, slug: 'g', category: 'chicken' as const, extraCategories: ['pasta' as const] };
+    expect(filterRecipes([a, g], { ...NO_RECIPE_FILTERS, category: 'pasta' }, 'newest', costs, new Set()).map((r) => r.slug)).toEqual(['g']);
+    expect(filterRecipes([a, g], { ...NO_RECIPE_FILTERS, category: 'chicken' }, 'newest', costs, new Set()).map((r) => r.slug).sort()).toEqual(['a', 'g']);
     expect(f({ diet: 'vegetarian' })).toEqual(['b']);
     expect(f({ time: 'under15' })).toEqual(['b']);
     expect(f({ time: '30to60' })).toEqual(['a']);

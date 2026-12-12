@@ -961,7 +961,7 @@ export const S = {
       vegetables: 'Vegetables', pasta: 'Pasta', rice: 'Rice', others: 'Others',
     } as Record<string, string>,
     meals: { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snacks: 'Snacks', dessert: 'Dessert' } as Record<string, string>,
-    diets: { keto: 'Keto', vegan: 'Vegan', vegetarian: 'Vegetarian', high_protein: 'High-Protein' } as Record<string, string>,
+    diets: { keto: 'Keto', vegan: 'Vegan', vegetarian: 'Vegetarian', pescatarian: 'Pescatarian', dairy_free: 'Dairy-Free', high_protein: 'High-Protein' } as Record<string, string>,
     times: { any: 'Any time', under15: 'Under 15 min', '15to30': '15–30 min', '30to60': '30–60 min', over60: 'Over 60 min' } as Record<string, string>,
     sorts: { newest: 'Newest', time: 'Cooking time', az: 'A–Z', cheapest: 'Cheapest' } as Record<string, string>,
     anyMeal: 'Any meal',
