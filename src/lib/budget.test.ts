@@ -1,4 +1,8 @@
 import 'fake-indexeddb/auto';
+import { saveAccount, moneyIn, deleteAccount } from './budgetStore';
+import { makeBackup, restoreBackup } from './backup';
+import { ledger } from './household';
+import { billSchedule, monthlyNeed } from './budget';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Item, Trip } from './db';
 import { db } from './db';
@@ -276,5 +280,48 @@ describe('receipt photo size', () => {
   it('fits the long side to 1400 and never enlarges', () => {
     expect(fitInside(3000, 4000)).toEqual({ w: 1050, h: 1400 });
     expect(fitInside(800, 600)).toEqual({ w: 800, h: 600 });
+  });
+});
+
+describe('household records', () => {
+  it('works debit, credit and balance back from today’s balance', () => {
+    const e = (id: number, centavos: number) => ({ id, accountId: 1, date: '2026-12-01', label: 'x', centavos, createdAt: '' });
+    const bank = ledger({ kind: 'bank', balanceCentavos: 700 }, [e(1, 1000), e(2, -300)]);
+    expect(bank.map((r) => [r.debit, r.credit, r.balance])).toEqual([[300, 0, 700], [0, 1000, 1000]]);
+    const card = ledger({ kind: 'card', balanceCentavos: 200 }, [e(1, 500), e(2, -300)]);
+    expect(card.map((r) => [r.debit, r.credit, r.balance])).toEqual([[0, 300, 200], [500, 0, 500]]);
+  });
+  it('splits a goal over the months left, counting this one', () => {
+    expect(monthlyNeed(120_000, 0, '2027-11', '2026-12')).toBe(10_000);
+    expect(monthlyNeed(100, 40, '2026-01', '2026-12')).toBe(60);
+    expect(monthlyNeed(100, 200, '2027-01', '2026-12')).toBe(0);
+  });
+  it('stops a loan’s coming dues when nothing is owed', () => {
+    const bill = { name: 'Car', category: 'others' as const, amountCentavos: 100, firstDue: '2026-12-05', repeats: 'monthly' as const, debtCentavos: 250, paid: {}, createdAt: '' };
+    expect(billSchedule(bill, '2026-12').map((c) => c.centavos)).toEqual([100, 100, 50]);
+  });
+});
+
+describe('account records', () => {
+  it('writes a line for each change of money, and none for a rename', async () => {
+    const id = await saveAccount({ kind: 'bank', name: 'BDO', balanceCentavos: 1000 });
+    await moneyIn(id, 500, 'Salary', '2026-12-28');
+    const e = { name: 'Fare', category: 'transport' as const, amountCentavos: 200, date: '2026-12-28', paidFrom: id };
+    const x = await saveExpense(e);
+    await saveExpense({ ...e, name: 'Jeep fare' }, x);
+    await deleteExpense(x);
+    const lines = await db.budgetEntries.where('accountId').equals(id).toArray();
+    expect(lines.map((l) => l.centavos)).toEqual([1000, 500, -200, 200]);
+    expect((await db.budgetAccounts.get(id))!.balanceCentavos).toBe(1500);
+    await deleteAccount(id);
+    expect(await db.budgetEntries.where('accountId').equals(id).count()).toBe(0);
+  });
+  it('leaves account numbers out of the backup and keeps them on restore', async () => {
+    const id = await saveAccount({ kind: 'bank', name: 'BPI', balanceCentavos: 0, accountNo: '12345' });
+    const file = await makeBackup();
+    expect(JSON.stringify(file)).not.toContain('12345');
+    await restoreBackup(file);
+    expect((await db.budgetAccounts.get(id))!.accountNo).toBe('12345');
+    await deleteAccount(id);
   });
 });

@@ -1104,3 +1104,11 @@ button.cook-clip small { font-weight: 400; opacity: .75; }
 .shop-list-link { margin: 8px 0; }
 .btn.shop-list-link { border-color: var(--red); }
 .btn.shop-list-link.got { border-color: #1f7a3d; background: #e3f4e8; color: #14351f; }
+
+/* Debit, credit and balance records */
+.ledger { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.ledger th, .ledger td { padding: 0.45rem 0.25rem; border-bottom: 1px solid #e5e2da; text-align: right; vertical-align: top; }
+.ledger thead th { font-size: 0.75rem; }
+.ledger th:first-child { text-align: left; }
+.ledger tbody th { font-weight: 600; overflow-wrap: anywhere; }
+.ledger small { display: block; font-weight: 400; opacity: 0.7; }

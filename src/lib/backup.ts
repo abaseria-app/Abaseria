@@ -5,8 +5,10 @@ import { db, getSetting, setSetting } from './db';
 const TABLES = [
   'trips', 'items', 'events', 'branches', 'budgetExpenses', 'budgetIncome', 'budgetBills', 'budgetGoals', 'budgetMonths',
   'budgetPhotos', 'shoppingLists', 'listItems', 'tripReceipts', 'pantry', 'budgetAccounts',
+  'budgetEntries',
 ] as const;
 const SETTINGS = ['monthlyBudget', 'snowballExtra', 'debtMethod', 'companionCat', 'savedRecipes', 'homePeriod', 'searchSort', 'activeTripId', 'bucketList', 'lifeAudits', 'habits', 'faithDays', 'gratitude', 'lifeActivities', 'healthRuns', 'gameLevels', 'familyKids', 'kidWishes', 'kidNews'];
+const NUMBERED: readonly string[] = ['budgetBills', 'budgetAccounts'];
 export const LAST_BACKUP = 'lastBackup';
 const VERSION = 1;
 
@@ -30,7 +32,9 @@ const fromText = (data: string, type: string) => new Blob([Uint8Array.from(atob(
 export async function makeBackup(now: Date = new Date()): Promise<Backup> {
   const tables: Backup['tables'] = {};
   for (const name of TABLES) {
-    const rows = (await db.table(name).toArray()) as Record<string, unknown>[];
+    let rows = (await db.table(name).toArray()) as Record<string, unknown>[];
+    // The backup file isn't locked, so account numbers stay on the phone.
+    if (NUMBERED.includes(name)) rows = rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'accountNo')));
     tables[name] = await Promise.all(
       rows.map(async (r) => (r.blob instanceof Blob ? { ...r, blob: { type: r.blob.type, data: await toText(r.blob) } } : r)),
     );
@@ -66,8 +70,17 @@ export async function restoreBackup(b: Backup): Promise<void> {
   }));
   await db.transaction('rw', [...TABLES.map((t) => db.table(t)), db.settings], async () => {
     for (const t of rows) {
+      // Account numbers aren't in the file: keep the ones already on this phone for the same record.
+      let next: Record<string, unknown>[] = t.rows;
+      if (NUMBERED.includes(t.name)) {
+        const here = (await db.table(t.name).toArray()) as Record<string, unknown>[];
+        next = t.rows.map((r) => {
+          const same = here.find((h) => h.id === r.id && h.name === r.name);
+          return r.accountNo == null && same?.accountNo ? { ...r, accountNo: same.accountNo } : r;
+        });
+      }
       await db.table(t.name).clear();
-      await db.table(t.name).bulkAdd(t.rows);
+      await db.table(t.name).bulkAdd(next);
     }
     await db.settings.bulkDelete(SETTINGS);
     await db.settings.bulkPut(b.settings.filter((s) => SETTINGS.includes(s.key)));

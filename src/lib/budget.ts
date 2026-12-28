@@ -74,6 +74,8 @@ export interface BudgetExpense {
   /** How much of an utang this payment cleared, so Undo can put it back. */
   debtPaidCentavos?: number;
   billId?: number | null;
+  /** Reference number on the official receipt or e-wallet confirmation: proof of payment. */
+  refNo?: string;
   /** A receipt photo kept on the phone (budgetPhotos). No text is read from it. */
   photoId?: number | null;
   createdAt: string;
@@ -97,7 +99,9 @@ export interface BudgetBill {
   /** YYYY-MM-DD. For a monthly bill: the first month it's due, and the day of the month. */
   firstDue: string;
   repeats: 'monthly' | 'quarterly' | 'yearly' | 'once';
-  /** Account or policy number. Kept on this phone only. */
+  /** Name the account is under. */
+  accountName?: string;
+  /** Account or policy number. Kept on this phone only, and left out of backup files. */
   accountNo?: string;
   notes?: string;
   /** Utang: what's still owed. 0 = cleared. Missing or null: an ordinary bill. */
@@ -121,8 +125,22 @@ export interface BudgetAccount {
   name: string;
   /** What's in it. For a card: what's owed on it. */
   balanceCentavos: number;
+  accountName?: string;
+  /** Kept on this phone only, and left out of backup files. For a card: the last 4 digits. */
+  accountNo?: string;
+  notes?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** One line in an account's record. `centavos` is the change to balanceCentavos (on a card: to what's owed). */
+export interface BudgetEntry {
+  id?: number;
+  accountId: number;
+  date: string;
+  label: string;
+  centavos: number;
+  createdAt: string;
 }
 
 export interface GoalContribution {
@@ -135,6 +153,8 @@ export interface BudgetGoal {
   name: string;
   targetCentavos: number;
   contributions: GoalContribution[];
+  /** YYYY-MM the saver wants to reach it by. */
+  targetMonth?: string | null;
   /** Set when this is a challenge made of squares. contributions follow the ticked squares. */
   challenge?: { key: string; tiles: number[]; done: number[]; debt?: boolean };
   createdAt: string;
@@ -228,6 +248,33 @@ export function earlierUnpaid(bills: BudgetBill[], month: string, today: string,
     }
   }
   return out.sort((a, b) => a.due.localeCompare(b.due) || a.bill.name.localeCompare(b.bill.name));
+}
+
+/** The next due dates from this month on, for a bill's own page. A loan stops when what's owed runs out. */
+export function billSchedule(bill: BudgetBill, month: string, count = 12): Array<{ due: string; centavos: number; paid: boolean }> {
+  const out: Array<{ due: string; centavos: number; paid: boolean }> = [];
+  let owed = bill.debtCentavos ?? null;
+  for (let i = 0; i < 1200 && out.length < count; i++) {
+    const m = shiftMonth(month, i);
+    const due = dueDateIn(bill, m);
+    if (!due) continue;
+    const paid = bill.paid?.[m] != null;
+    if (paid) {
+      out.push({ due, centavos: bill.amountCentavos, paid });
+      continue;
+    }
+    if (owed != null && owed <= 0) break;
+    const centavos = owed == null ? bill.amountCentavos : Math.min(bill.amountCentavos, owed);
+    if (owed != null) owed -= centavos;
+    out.push({ due, centavos, paid });
+  }
+  return out;
+}
+
+/** What to put aside each month to reach a goal by its month, counting this month. A past month means all of it now. */
+export function monthlyNeed(targetCentavos: number, savedCentavos: number, targetMonth: string, month: string): number {
+  const months = (Number(targetMonth.slice(0, 4)) - Number(month.slice(0, 4))) * 12 + Number(targetMonth.slice(5, 7)) - Number(month.slice(5, 7)) + 1;
+  return Math.ceil(Math.max(0, targetCentavos - savedCentavos) / Math.max(1, months));
 }
 
 // ---------------------------------------------------------------------------------------------------------

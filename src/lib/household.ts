@@ -1,5 +1,5 @@
 // Household plan: where the money is (typed by the user, kept on this phone) and what's still to pay.
-import type { BillDue, BudgetAccount } from './budget';
+import type { BillDue, BudgetAccount, BudgetEntry } from './budget';
 
 export interface Totals {
   cash: number;
@@ -41,4 +41,26 @@ export function unpaidTotal(bills: BillDue[]): number {
     sum += part;
   }
   return sum;
+}
+
+export interface LedgerRow {
+  entry: BudgetEntry;
+  /** Money out (on a card: a charge). */
+  debit: number;
+  /** Money in (on a card: a payment). */
+  credit: number;
+  balance: number;
+}
+
+/** Debit, credit and running balance, newest first. Worked back from today's balance, so the top line always matches it. */
+export function ledger(a: Pick<BudgetAccount, 'kind' | 'balanceCentavos'>, entries: BudgetEntry[]): LedgerRow[] {
+  let balance = a.balanceCentavos;
+  return [...entries]
+    .sort((x, y) => (y.id ?? 0) - (x.id ?? 0))
+    .map((entry) => {
+      const out = a.kind === 'card' ? entry.centavos : -entry.centavos;
+      const row = { entry, debit: Math.max(0, out), credit: Math.max(0, -out), balance };
+      balance -= entry.centavos;
+      return row;
+    });
 }

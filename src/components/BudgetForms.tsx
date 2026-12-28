@@ -56,13 +56,18 @@ export function AccountSheet({ account, onClose }: { account?: BudgetAccount; on
   const [kind, setKind] = useState<BudgetAccount['kind']>(account?.kind ?? 'bank');
   const [name, setName] = useState(account?.name ?? '');
   const [amount, setAmount] = useState(account ? pesoInput(account.balanceCentavos) : '');
+  const [accountName, setAccountName] = useState(account?.accountName ?? '');
+  const [accountNo, setAccountNo] = useState(account?.accountNo ?? '');
+  const [notes, setNotes] = useState(account?.notes ?? '');
   const centavos = parsePesoInput(amount);
+  // A card keeps only its last 4 digits.
+  const number = kind === 'card' ? accountNo.replace(/\D/g, '').slice(-4) : accountNo.trim();
   return (
     <SheetFrame
       title={account ? T.plan.editAccount : T.plan.newAccount}
       onClose={onClose}
       canSave={!!name.trim() && centavos != null}
-      onSave={() => saveAccount({ kind, name, balanceCentavos: centavos! }, account?.id)}
+      onSave={() => saveAccount({ kind, name, balanceCentavos: centavos!, accountName: accountName.trim(), accountNo: kind === 'cash' ? '' : number, notes: notes.trim() }, account?.id)}
       onDelete={account ? () => deleteAccount(account.id!) : undefined}
     >
       <div className="chips" role="radiogroup" aria-label={T.plan.type}>
@@ -79,7 +84,15 @@ export function AccountSheet({ account, onClose }: { account?: BudgetAccount; on
       </div>
       <TextField label={T.sheet.name} value={name} onChange={setName} />
       <MoneyField label={kind === 'card' ? T.plan.cardBalance : T.plan.balance} value={amount} onChange={setAmount} />
-      <p className="hint small">{T.plan.accountNote}</p>
+      {kind !== 'cash' && (
+        <>
+          <TextField label={S.book.accountName} value={accountName} onChange={setAccountName} />
+          <TextField label={kind === 'card' ? S.book.last4 : S.book.accountNo} value={accountNo} onChange={(v) => setAccountNo(kind === 'card' ? v.replace(/\D/g, '').slice(0, 4) : v)} />
+        </>
+      )}
+      <TextField label={T.plan.notes} value={notes} onChange={setNotes} />
+      <p className="hint small">{S.book.warn}</p>
+      <p className="hint small">{S.book.notBackedUp}</p>
     </SheetFrame>
   );
 }

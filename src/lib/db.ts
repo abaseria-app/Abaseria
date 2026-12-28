@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { PriceType } from './money';
 import type { CategoryId, LegacyCategoryId } from './categories';
-import type { BudgetAccount } from './budget';
+import type { BudgetAccount, BudgetEntry } from './budget';
 import type { BudgetBill, BudgetExpense, BudgetGoal, BudgetIncome, BudgetMonth, BudgetPhoto } from './budget';
 import type { ListItem, ShoppingList } from './lists';
 
@@ -211,6 +211,7 @@ class AbaseriaDB extends Dexie {
   tripReceipts!: Table<TripReceipt, number>;
   pantry!: Table<PantryItem, number>;
   budgetAccounts!: Table<BudgetAccount, number>;
+  budgetEntries!: Table<BudgetEntry, number>;
 
   constructor() {
     super(DB_NAME);
@@ -328,6 +329,8 @@ class AbaseriaDB extends Dexie {
         });
       }
     });
+    // v10 (Dec 28, 2026): debit, credit and balance records for money accounts. New table only.
+    this.version(10).stores({ budgetEntries: '++id, accountId' });
   }
 }
 
