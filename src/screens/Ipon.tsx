@@ -4,9 +4,9 @@ import { S } from '../strings';
 import { db, setSetting } from '../lib/db';
 import { goalSaved, type BillDue, type BudgetBill, type BudgetExpense, type BudgetGoal } from '../lib/budget';
 import { deleteGoal, saveBill } from '../lib/budgetStore';
-import { CHALLENGES, FUND_DEFAULTS, FUND_KEYS, loanRecord, splitTarget, type FundKey, runningChallenge, snowball, startChallenge, sumTiles, toggleTile, type ChallengeKey } from '../lib/challenges';
+import { CHALLENGES, FUND_DEFAULTS, FUND_KEYS, loanRecord, splitTarget, type FundKey, runningChallenge, snowball, realMonthlyRate, type DebtMethod, startChallenge, sumTiles, toggleTile, type ChallengeKey } from '../lib/challenges';
 import { parsePesoInput } from '../lib/money';
-import { MoneyField, TextField, peso, pesoInput } from '../components/BudgetForms';
+import { MoneyField, TextField, peso, pesoInput, RateFields } from '../components/BudgetForms';
 
 const T = S.budget.challenges;
 const KEYS = Object.keys(CHALLENGES) as ChallengeKey[];
@@ -142,7 +142,10 @@ function SnowballPage({ go, bills, due, onPay }: Props) {
   const [typed, setTyped] = useState<string | null>(null);
   const text = typed ?? (stored ? pesoInput(Number(stored)) : '');
   const extra = parsePesoInput(text) ?? 0;
-  const plan = snowball(bills, extra);
+  const method: DebtMethod = useLiveQuery(async () => (await db.settings.get('debtMethod'))?.value, []) === 'ava' ? 'ava' : 'snow';
+  const plan = snowball(bills, extra, method);
+  const other = snowball(bills, extra, method === 'snow' ? 'ava' : 'snow');
+  const charged = plan.debts.some((d) => d.rate > 0);
   const left = bills.filter((b) => (b.debtCentavos ?? 0) > 0 && b.repeats !== 'monthly');
   const focus = plan.debts[0];
   const focusDue = focus && due.find((d) => d.bill.id === focus.bill.id && d.paidExpenseId == null);
@@ -151,7 +154,12 @@ function SnowballPage({ go, bills, due, onPay }: Props) {
     <div className="ipon-page">
       <button className="link plan-back" onClick={() => go({ page: 'list' })}>{T.back}</button>
       <h2 className="plan-title">{T.snow.title}</h2>
-      <p>{T.snow.how}</p>
+      <div className="chips" role="radiogroup" aria-label={T.snow.method}>
+        {(['snow', 'ava'] as const).map((m) => (
+          <button key={m} role="radio" aria-checked={method === m} className={`chip ${method === m ? 'on' : ''}`} onClick={() => void setSetting('debtMethod', m)}>{T.snow.methods[m]}</button>
+        ))}
+      </div>
+      <p>{T.snow.how[method]}</p>
       <details className="budget-tips" open={!bills.some((b) => b.debtCentavos != null)}>
         <summary>{T.loan.stepsTitle}</summary>
         <ol>{T.loan.steps.map((step) => <li key={step}>{step}</li>)}</ol>
@@ -164,6 +172,7 @@ function SnowballPage({ go, bills, due, onPay }: Props) {
             <span>{T.snow.total}</span>
             <strong>{peso(total)}</strong>
             <small>{plan.months == null ? T.snow.never : T.snow.freeIn(plan.months)}</small>
+            {charged && plan.months != null && <small>{T.snow.interest(peso(plan.interest))}</small>}
           </div>
           <MoneyField
             label={T.snow.extra}
@@ -174,6 +183,9 @@ function SnowballPage({ go, bills, due, onPay }: Props) {
               if (c != null || !v.trim()) void setSetting('snowballExtra', c == null ? '' : String(c));
             }}
           />
+          {charged && plan.months != null && other.months != null && plan.debts.length > 1 && (
+            <p className="hint">{T.snow.compare(method === 'snow' ? T.snow.methods.ava : T.snow.methods.snow, other.months, peso(other.interest))}</p>
+          )}
           <ol className="snow-list">
             {plan.debts.map((d, i) => (
               <li key={d.bill.id} className={i === 0 ? 'focus' : ''}>
@@ -181,6 +193,7 @@ function SnowballPage({ go, bills, due, onPay }: Props) {
                 <span>{peso(d.owed)}</span>
                 <small>
                   {i === 0 ? T.snow.focus(peso(plan.focusPayment)) : T.snow.usual(peso(d.bill.amountCentavos))}
+                  {d.rate > 0 && ` · ${T.snow.rate((d.rate * 100).toFixed(2))}`}
                   {d.clearedIn != null && ` · ${T.snow.cleared(d.clearedIn)}`}
                 </small>
               </li>
@@ -214,13 +227,15 @@ function NewLoan({ go, today }: { go: Props['go']; today: string }) {
   const [term, setTerm] = useState('');
   const [monthly, setMonthly] = useState('');
   const [due, setDue] = useState(today);
+  const [rate, setRate] = useState('');
+  const [per, setPer] = useState<'month' | 'year'>('month');
   const t = parsePesoInput(total);
   const o = parsePesoInput(owed);
   const m = parsePesoInput(monthly);
   const n = Number(term);
   const ok = !!name.trim() && !!t && !!o && o <= t && !!m && plan != null && (!plan || (Number.isInteger(n) && n > 0)) && /^\d{4}-\d{2}-\d{2}$/.test(due);
   async function save() {
-    const id = await saveBill({ name, category: 'others', amountCentavos: m!, firstDue: due, repeats: 'monthly', debtCentavos: o!, loanTotalCentavos: t!, termMonths: plan ? n : null });
+    const id = await saveBill({ name, category: 'others', amountCentavos: m!, firstDue: due, repeats: 'monthly', debtCentavos: o!, loanTotalCentavos: t!, termMonths: plan ? n : null, interestRate: Number(rate) || null, interestPer: per });
     go({ page: 'loan', id });
   }
   return (
@@ -239,6 +254,8 @@ function NewLoan({ go, today }: { go: Props['go']; today: string }) {
       {plan && <TextField label={T.loan.term} value={term} onChange={(v) => setTerm(v.replace(/\D/g, ''))} />}
       {plan === false && <p className="hint">{T.loan.noPlanHint}</p>}
       <MoneyField label={T.loan.monthly} value={monthly} onChange={setMonthly} />
+      <RateFields rate={rate} per={per} setRate={setRate} setPer={setPer} />
+      {!!t && !!m && plan && n > 0 && Number(rate) > 0 && realMonthlyRate(t, m, n) > 0 && <p className="hint">{T.loan.real((realMonthlyRate(t, m, n) * 100).toFixed(2))}</p>}
       <label className="field">
         <span className="label">{T.loan.due}</span>
         <input type="date" value={due} onChange={(e) => setDue(e.target.value)} />

@@ -1,4 +1,4 @@
-import { AccountSheet, MoneyField, PayFrom, SheetFrame, TextField, canPay, peso, pesoInput } from '../components/BudgetForms';
+import { AccountSheet, MoneyField, PayFrom, SheetFrame, TextField, canPay, peso, pesoInput, RateFields } from '../components/BudgetForms';
 // The Budget tab on Explore: the whole household's month, with groceries filled in from trips.
 // Budget Module Plan steps B2–B8. Everything is read from and saved to the phone only.
 import { categoryBreakdown } from '../lib/breakdown';
@@ -816,6 +816,10 @@ function BillSheet({ bill, defaultDate, onClose }: { bill?: BudgetBill; defaultD
   const [debt, setDebt] = useState(bill?.debtCentavos != null ? pesoInput(bill.debtCentavos) : '');
   const [isDebt, setIsDebt] = useState(bill?.debtCentavos != null);
   const [more, setMore] = useState(!!(bill?.accountNo || bill?.notes));
+  const [principal, setPrincipal] = useState(bill?.loanTotalCentavos ? pesoInput(bill.loanTotalCentavos) : '');
+  const [term, setTerm] = useState(bill?.termMonths ? String(bill.termMonths) : '');
+  const [rate, setRate] = useState(bill?.interestRate ? String(bill.interestRate) : '');
+  const [per, setPer] = useState<'month' | 'year'>(bill?.interestPer ?? 'month');
   const centavos = parsePesoInput(amount);
   const owed = parsePesoInput(debt);
   return (
@@ -823,7 +827,7 @@ function BillSheet({ bill, defaultDate, onClose }: { bill?: BudgetBill; defaultD
       title={bill ? T.sheet.editBill : T.sheet.newBill}
       onClose={onClose}
       canSave={!!name.trim() && !!centavos && validDate(firstDue) && (!isDebt || owed != null)}
-      onSave={() => saveBill({ name, category, amountCentavos: centavos!, firstDue, repeats, accountNo: accountNo.trim(), notes: notes.trim(), debtCentavos: isDebt ? owed : null }, bill?.id)}
+      onSave={() => saveBill({ name, category, amountCentavos: centavos!, firstDue, repeats, accountNo: accountNo.trim(), notes: notes.trim(), debtCentavos: isDebt ? owed : null, loanTotalCentavos: isDebt ? parsePesoInput(principal) || null : null, termMonths: isDebt ? Number(term) || null : null, interestRate: isDebt ? Number(rate) || null : null, interestPer: per }, bill?.id)}
       onDelete={bill ? () => deleteBill(bill.id!) : undefined}
     >
       {!bill && (
@@ -848,6 +852,13 @@ function BillSheet({ bill, defaultDate, onClose }: { bill?: BudgetBill; defaultD
       <MoneyField label={T.sheet.usualAmount} value={amount} onChange={setAmount} />
       <DateField label={T.sheet.firstDue} value={firstDue} onChange={setFirstDue} />
       {isDebt && <MoneyField label={T.plan.stillOwed} value={debt} onChange={setDebt} />}
+      {isDebt && (
+        <>
+          <MoneyField label={T.challenges.loan.total} value={principal} onChange={setPrincipal} />
+          <TextField label={T.challenges.loan.term} value={term} onChange={(v) => setTerm(v.replace(/\D/g, ''))} />
+          <RateFields rate={rate} per={per} setRate={setRate} setPer={setPer} />
+        </>
+      )}
       <button className="link" aria-expanded={more} onClick={() => setMore((m) => !m)}>
         {more ? T.plan.less : T.plan.more}
       </button>

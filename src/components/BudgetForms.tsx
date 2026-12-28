@@ -148,3 +148,19 @@ export function TextField({ label, value, onChange, placeholder, autoFocus }: { 
     </label>
   );
 }
+
+export function RateFields({ rate, per, setRate, setPer }: { rate: string; per: 'month' | 'year'; setRate: (v: string) => void; setPer: (v: 'month' | 'year') => void }) {
+  return (
+    <>
+      <label className="field">
+        <span className="label">{T.plan.rate.label}</span>
+        <input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value.replace(/[^\d.]/g, ''))} placeholder="0" maxLength={6} />
+      </label>
+      <div className="chips" role="radiogroup" aria-label={T.plan.rate.period}>
+        {(['month', 'year'] as const).map((p) => (
+          <button key={p} type="button" role="radio" aria-checked={per === p} className={`chip ${per === p ? 'on' : ''}`} onClick={() => setPer(p)}>{T.plan.rate[p]}</button>
+        ))}
+      </div>
+    </>
+  );
+}

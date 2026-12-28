@@ -47,41 +47,81 @@ export async function toggleTile(id: number, index: number, date: string): Promi
 
 export const runningChallenge = (goals: BudgetGoal[], key: string) => goals.find((g) => g.challenge?.key === key);
 
-// Debt snowball -----------------------------------------------------------------------------------------
+// Debt snowball and avalanche ---------------------------------------------------------------------------
+
+export type DebtMethod = 'snow' | 'ava';
+
+/**
+ * The monthly rate on the remaining balance that turns this loan into this monthly payment over this term.
+ * 0 when the payments don't add up to more than the loan. Add-on loans come out near double their contract rate.
+ */
+export function realMonthlyRate(principal: number, monthly: number, term: number): number {
+  if (!(principal > 0 && monthly > 0 && term > 0) || monthly * term <= principal) return 0;
+  let low = 0;
+  let high = 1;
+  for (let i = 0; i < 60; i++) {
+    const r = (low + high) / 2;
+    const payment = (principal * r) / (1 - (1 + r) ** -term);
+    if (payment > monthly) high = r;
+    else low = r;
+  }
+  return low;
+}
+
+/** Interest per month as a fraction. Amount, amortization and term win over the contract rate. */
+export function monthlyRate(b: Pick<BudgetBill, 'loanTotalCentavos' | 'amountCentavos' | 'termMonths' | 'interestRate' | 'interestPer'>): number {
+  const rate = b.interestRate ?? 0;
+  if (rate <= 0) return 0;
+  const real = realMonthlyRate(b.loanTotalCentavos ?? 0, b.amountCentavos, b.termMonths ?? 0);
+  return real || rate / 100 / (b.interestPer === 'year' ? 12 : 1);
+}
+
+/** How much of a payment comes off the balance, after this month's interest. */
+export const towardDebt = (b: BudgetBill, owed: number, paid: number) => Math.min(owed, Math.max(0, paid - Math.round(owed * monthlyRate(b))));
 
 export interface SnowballDebt {
   bill: BudgetBill;
   owed: number;
-  /** Months from now until it's cleared, 1 = this month. Null: more than 50 years. */
+  /** Interest per month as a fraction. */
+  rate: number;
+  /** Months from now until it's cleared, 1 = this month. Null: not within 50 years. */
   clearedIn: number | null;
 }
 
 export interface Snowball {
-  /** Smallest balance first. */
+  /** In the order they're attacked. */
   debts: SnowballDebt[];
   /** Everything that goes to debt each month: the usual payments, those freed by cleared utang, and the extra. */
   monthly: number;
-  /** What to pay on the smallest debt this month. */
+  /** What to pay on the first debt this month. */
   focusPayment: number;
   months: number | null;
+  /** Estimated interest from now until debt free. */
+  interest: number;
 }
 
 /**
- * Pay the usual amount on every utang, put everything else on the smallest balance, and when one is cleared
- * roll its payment into the next. Monthly utang only. Interest isn't included.
+ * Pay the usual amount on every utang, put everything else on one of them, and when it's cleared roll its
+ * payment into the next. 'snow': smallest balance first. 'ava': highest interest first. Monthly utang only.
  */
-export function snowball(bills: BudgetBill[], extra: number): Snowball {
+export function snowball(bills: BudgetBill[], extra: number, method: DebtMethod = 'snow'): Snowball {
   const monthlyDebts = bills.filter((b) => b.repeats === 'monthly' && b.debtCentavos != null);
   const debts: SnowballDebt[] = monthlyDebts
     .filter((b) => b.debtCentavos! > 0)
-    .sort((a, b) => a.debtCentavos! - b.debtCentavos! || a.name.localeCompare(b.name))
-    .map((bill) => ({ bill, owed: bill.debtCentavos!, clearedIn: null }));
+    .map((bill) => ({ bill, owed: bill.debtCentavos!, rate: monthlyRate(bill), clearedIn: null }))
+    .sort((a, b) => (method === 'ava' ? b.rate - a.rate : 0) || a.owed - b.owed || a.bill.name.localeCompare(b.bill.name));
   const monthly = monthlyDebts.reduce((s, b) => s + b.amountCentavos, 0) + extra;
-  if (!debts.length) return { debts, monthly, focusPayment: 0, months: 0 };
+  if (!debts.length) return { debts, monthly, focusPayment: 0, months: 0, interest: 0 };
   const left = debts.map((d) => d.owed);
   let focusPayment = 0;
   let months: number | null = null;
+  let interest = 0;
   for (let m = 1; m <= 600; m++) {
+    debts.forEach((d, i) => {
+      const added = Math.round(left[i] * d.rate);
+      left[i] += added;
+      interest += added;
+    });
     let pool = monthly;
     const pay = (i: number, most: number) => {
       const p = Math.max(0, Math.min(most, left[i], pool));
@@ -107,7 +147,7 @@ export function snowball(bills: BudgetBill[], extra: number): Snowball {
       break;
     }
   }
-  return { debts, monthly, focusPayment, months };
+  return { debts, monthly, focusPayment, months, interest };
 }
 
 // Emergency funds ---------------------------------------------------------------------------------------

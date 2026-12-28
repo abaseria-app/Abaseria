@@ -5,6 +5,7 @@ import type { BudgetBill, BudgetCategory, BudgetGoal, BudgetIncome } from './bud
 import { dueDateIn, monthOf, type BudgetAccount, type BudgetExpense } from './budget';
 import { balanceAfter } from './household';
 import { manilaDay } from './visits';
+import { towardDebt } from './challenges';
 
 const now = () => new Date().toISOString();
 
@@ -92,7 +93,7 @@ export async function saveExpense(input: ExpenseInput, id?: number): Promise<num
       const bill = await db.budgetBills.get(old.billId);
       if (bill?.debtCentavos != null) {
         const owed = bill.debtCentavos + debtPaidCentavos;
-        debtPaidCentavos = Math.min(owed, clean.amountCentavos);
+        debtPaidCentavos = towardDebt(bill, owed, clean.amountCentavos);
         await db.budgetBills.update(old.billId, { debtCentavos: owed - debtPaidCentavos });
       }
     }
@@ -142,7 +143,7 @@ export const deleteIncome = (id: number) => db.budgetIncome.delete(id);
 
 // Bills -------------------------------------------------------------------------------------------------
 
-export async function saveBill(input: Pick<BudgetBill, 'name' | 'category' | 'amountCentavos' | 'firstDue' | 'repeats' | 'accountNo' | 'notes' | 'debtCentavos' | 'loanTotalCentavos' | 'termMonths'>, id?: number): Promise<number> {
+export async function saveBill(input: Pick<BudgetBill, 'name' | 'category' | 'amountCentavos' | 'firstDue' | 'repeats' | 'accountNo' | 'notes' | 'debtCentavos' | 'loanTotalCentavos' | 'termMonths' | 'interestRate' | 'interestPer'>, id?: number): Promise<number> {
   const clean = { ...input, name: input.name.trim() };
   if (id != null) {
     await db.budgetBills.update(id, clean);
@@ -172,7 +173,7 @@ export async function markBillPaid(billId: number, month: string, amountCentavos
     const existing = bill.paid?.[month];
     if (existing != null && (await db.budgetExpenses.get(existing))) return existing;
     await spend(paidFrom, amountCentavos);
-    const debtPaidCentavos = bill.debtCentavos != null ? Math.min(bill.debtCentavos, amountCentavos) : undefined;
+    const debtPaidCentavos = bill.debtCentavos != null ? towardDebt(bill, bill.debtCentavos, amountCentavos) : undefined;
     const expenseId = await db.budgetExpenses.add({
       paidFrom,
       debtPaidCentavos,

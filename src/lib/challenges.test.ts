@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db';
 import { goalSaved, type BudgetBill } from './budget';
-import { CHALLENGES, loanRecord, snowball, splitTarget, startChallenge, sumTiles, toggleTile } from './challenges';
+import { CHALLENGES, loanRecord, snowball, splitTarget, startChallenge, sumTiles, toggleTile, monthlyRate, realMonthlyRate, towardDebt } from './challenges';
 
 beforeEach(() => db.budgetGoals.clear());
 const debt = (name: string, amountCentavos: number, debtCentavos: number): BudgetBill => ({ name, category: 'others', amountCentavos, debtCentavos, firstDue: '2026-12-05', repeats: 'monthly', paid: {}, createdAt: '' });
@@ -43,5 +43,38 @@ describe('funds and loans', () => {
     const bill = { ...debt('Loan', 1000, 3000), id: 1, loanTotalCentavos: 10000, paid: { '2026-12': 7 } };
     const r = loanRecord(bill, [{ id: 7, date: '2026-12-15', name: 'Loan', category: 'others', amountCentavos: 1000, source: 'bill', debtPaidCentavos: 1000, createdAt: '' }]);
     expect([r.rows.length, r.before, r.paid, r.cleared]).toEqual([1, 6000, 7000, false]);
+  });
+});
+
+describe('interest', () => {
+  const loan = (name: string, monthly: number, owed: number, rate: number): BudgetBill => ({ ...debt(name, monthly, owed), interestRate: rate, interestPer: 'month' });
+
+  it('finds the real monthly rate of an add-on loan', () => {
+    // 400,000 at 10% a year add-on for 48 months
+    expect(realMonthlyRate(40000000, 1166700, 48) * 100).toBeCloseTo(1.47, 2);
+    expect(realMonthlyRate(100000, 10000, 10)).toBe(0);
+  });
+
+  it('uses the terms over the contract rate, and the contract rate without them', () => {
+    expect(monthlyRate({ ...debt('A', 1166700, 1), loanTotalCentavos: 40000000, termMonths: 48, interestRate: 10, interestPer: 'year' })).toBeCloseTo(0.0147, 3);
+    expect(monthlyRate({ ...debt('B', 500, 1), interestRate: 24, interestPer: 'year' })).toBeCloseTo(0.02);
+    expect(monthlyRate(debt('C', 500, 1))).toBe(0);
+  });
+
+  it('snowball takes the smallest first, avalanche the dearest', () => {
+    const bills = [loan('Card', 50000, 800000, 3), loan('Friend', 50000, 300000, 0)];
+    const snow = snowball(bills, 100000, 'snow');
+    const ava = snowball(bills, 100000, 'ava');
+    expect([snow.debts[0].bill.name, ava.debts[0].bill.name]).toEqual(['Friend', 'Card']);
+    expect(ava.interest).toBeLessThan(snow.interest);
+  });
+
+  it('says never when the payments do not cover the interest', () => {
+    expect(snowball([loan('Deep', 1000, 1000000, 5)], 0).months).toBeNull();
+  });
+
+  it('takes interest off a payment before the balance', () => {
+    expect(towardDebt(loan('Card', 50000, 100000, 3), 100000, 50000)).toBe(47000);
+    expect(towardDebt(debt('Plain', 50000, 100000), 100000, 50000)).toBe(50000);
   });
 });

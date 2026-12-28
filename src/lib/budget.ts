@@ -106,6 +106,9 @@ export interface BudgetBill {
   loanTotalCentavos?: number | null;
   /** Utang with an installment plan: how many monthly payments the terms say. Null or missing: no plan. */
   termMonths?: number | null;
+  /** Utang with interest: the rate as written on the contract, in percent, per month or per year. */
+  interestRate?: number | null;
+  interestPer?: 'month' | 'year' | null;
   /** Month (YYYY-MM) → the expense Mark paid created. */
   paid: Record<string, number>;
   createdAt: string;
