@@ -624,6 +624,14 @@ export const S = {
   },
 
   // Budget tab on Explore (Budget Module Plan, Nov 16). Everything here stays on the phone.
+  cat: {
+    title: 'My cat',
+    line: 'Your money companion',
+    pick: 'Choose your cat',
+    names: { black: 'Black cat', white: 'White cat', orange: 'Orange cat' },
+    moods: ['Heartbroken', 'Devastated', 'Desperate', 'Hopeless', 'Overwhelmed', 'Panicking', 'Exhausted', 'Frightened', 'Regretful', 'Lonely', 'Defeated', 'Tearful'],
+    note: 'Preview of the Level 1 moods. Your cat doesn’t react to your money yet.',
+  },
   budget: {
     challenges: {
       iponTitle: 'Ipon challenges',

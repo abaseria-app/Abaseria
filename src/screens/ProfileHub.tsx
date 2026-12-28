@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { S } from '../strings';
+import { CatCard, CatPanel } from '../components/CatCompanion';
 import type { MoreActions } from '../components/BottomNav';
 import type { Account } from '../lib/auth';
 import { LAST_BACKUP, backupFile, makeBackup, markBackedUp, parseBackup, restoreBackup, type Backup } from '../lib/backup';
@@ -15,7 +16,7 @@ import { initial, loadPhoto } from '../lib/photo';
 import type { Loaded } from '../lib/profile';
 import { manilaDay } from '../lib/visits';
 
-export type ProfilePage = 'hub' | 'about' | 'shopping' | 'money' | 'badges' | 'backup' | 'privacy';
+export type ProfilePage = 'hub' | 'about' | 'shopping' | 'money' | 'badges' | 'backup' | 'privacy' | 'cat';
 
 const T = () => S.profile.hub;
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' });
@@ -62,6 +63,7 @@ export function ProfileHub({ page, go, account, data, nav, more, onSettings, onF
   const back = () => go('hub');
   const today = manilaDay();
   if (page === 'hub') return <Hub go={go} account={account} data={data} phone={phone} nav={nav} today={today} onSettings={onSettings} onFeedback={onFeedback} />;
+  if (page === 'cat') return <SubPage title={S.cat.title} onBack={back} nav={nav}><CatPanel /></SubPage>;
   if (page === 'backup') return <SubPage title={T().backup} onBack={back} nav={nav}><BackupPage last={phone?.last ?? null} /></SubPage>;
   if (!phone) return <SubPage title={T()[page]} onBack={back} nav={nav}><p className="hint">{S.profile.loading}</p></SubPage>;
   if (page === 'shopping') {
@@ -180,6 +182,7 @@ function Hub({ go, account, data, phone, nav, today, onSettings, onFeedback }: {
         </button>
         {p?.payday_pattern === 'kinsenas_katapusan' && <p className="me-sweldo">{T().sweldo(daysToSweldo(today))}</p>}
         <nav className="me-menu">
+          <CatCard onOpen={() => go('cat')} />
           {item('🙂', T().about, answered ?? S.profile.questions.nickname, () => go('about'))}
           {item('🛒', T().shopping, T().shoppingSub, () => go('shopping'))}
           {item('💰', T().money, T().moneySub, () => go('money'))}

@@ -6,7 +6,7 @@ const TABLES = [
   'trips', 'items', 'events', 'branches', 'budgetExpenses', 'budgetIncome', 'budgetBills', 'budgetGoals', 'budgetMonths',
   'budgetPhotos', 'shoppingLists', 'listItems', 'tripReceipts', 'pantry', 'budgetAccounts',
 ] as const;
-const SETTINGS = ['monthlyBudget', 'snowballExtra', 'debtMethod', 'savedRecipes', 'homePeriod', 'searchSort', 'activeTripId', 'bucketList', 'lifeAudits', 'habits', 'faithDays', 'gratitude', 'lifeActivities', 'healthRuns', 'gameLevels', 'familyKids', 'kidWishes', 'kidNews'];
+const SETTINGS = ['monthlyBudget', 'snowballExtra', 'debtMethod', 'companionCat', 'savedRecipes', 'homePeriod', 'searchSort', 'activeTripId', 'bucketList', 'lifeAudits', 'habits', 'faithDays', 'gratitude', 'lifeActivities', 'healthRuns', 'gameLevels', 'familyKids', 'kidWishes', 'kidNews'];
 export const LAST_BACKUP = 'lastBackup';
 const VERSION = 1;
 

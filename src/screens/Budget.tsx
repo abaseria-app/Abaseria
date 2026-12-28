@@ -1,4 +1,5 @@
 import { AccountSheet, MoneyField, PayFrom, SheetFrame, TextField, canPay, peso, pesoInput, RateFields } from '../components/BudgetForms';
+import { CatCard, CatPanel } from '../components/CatCompanion';
 // The Budget tab on Explore: the whole household's month, with groceries filled in from trips.
 // Budget Module Plan steps B2–B8. Everything is read from and saved to the phone only.
 import { categoryBreakdown } from '../lib/breakdown';
@@ -58,7 +59,7 @@ import {
   unmarkBillPaid,
 } from '../lib/budgetStore';
 
-type View = 'home' | 'pera' | 'overview' | 'records' | 'bills' | 'income' | 'goals' | 'ipon';
+type View = 'home' | 'pera' | 'overview' | 'records' | 'bills' | 'income' | 'goals' | 'ipon' | 'cat';
 const REPORTS: View[] = ['overview', 'records', 'income'];
 
 type Sheet =
@@ -131,7 +132,7 @@ export function Budget() {
           {T.plan.back}
         </button>
       )}
-      {view !== 'home' && view !== 'pera' && view !== 'goals' && view !== 'ipon' && (
+      {view !== 'home' && view !== 'pera' && view !== 'goals' && view !== 'ipon' && view !== 'cat' && (
         <>
           <div className="month-switch">
             <button className="month-arrow" aria-label={T.prevMonth} onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
@@ -158,6 +159,7 @@ export function Budget() {
       {note && <p className="toast">{note}</p>}
 
       {view === 'home' && <PlanHome earlier={earlier} v={monthView(data, current, today)} accounts={data.accounts} goals={data.goals} setSheet={setSheet} setView={setView} openIpon={() => { setIpon({ page: 'list' }); setView('ipon'); }} openSnowball={() => { setIpon({ page: 'snowball' }); setView('ipon'); }} />}
+      {view === 'cat' && <CatPanel />}
       {view === 'pera' && <Pera earlier={earlier} v={monthView(data, current, today)} accounts={data.accounts} setSheet={setSheet} setView={setView} />}
       {view === 'overview' && (
         <Overview v={v} month={month} data={data} expenseById={expenseById} setSheet={setSheet} setView={setView} onExport={() => void exportMonth()} />
@@ -240,6 +242,7 @@ function PlanHome({ v, earlier, accounts, goals, setSheet, setView, openIpon, op
           <small>{T.plan.running(goals.filter((g) => !g.challenge?.debt).length)}</small>
         </button>
       </div>
+      <div className="me-menu"><CatCard onOpen={() => setView('cat')} /></div>
       <button className="btn primary wide-top" onClick={() => setSheet({ kind: 'expense' })}>{T.addExpense}</button>
       <button className="link plan-more" onClick={openSnowball}>{T.challenges.snow.title} ›</button>
       <button className="link plan-more" onClick={() => setView('overview')}>{T.plan.reports}</button>
